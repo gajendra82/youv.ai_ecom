@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../auth/auth_gate.dart';
 import '../../../checkout/presentation/pages/checkout_page.dart';
 import '../bloc/cart_cubit.dart';
 
@@ -197,7 +198,9 @@ class CartPage extends StatelessWidget {
                   SizedBox(
                     width: 180,
                     child: FilledButton(
-                      onPressed: () {
+                      onPressed: () async {
+                        final loggedIn = await ensureAuthenticated(context);
+                        if (!loggedIn || !context.mounted) return;
                         Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => const CheckoutPage(),

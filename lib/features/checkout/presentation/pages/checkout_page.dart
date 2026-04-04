@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/constants/api_constants.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../cart/presentation/bloc/cart_cubit.dart';
 
@@ -223,7 +225,50 @@ class _CheckoutPageState extends State<CheckoutPage> {
               ),
               onPressed: _addresses.isEmpty
                   ? null
-                  : () {
+                  : () async {
+                      final addr = _addresses[_selectedAddressIndex];
+                      final apiClient = context.read<ApiClient>();
+
+                      try {
+                        final json = await apiClient.post(
+                          ApiConstants.checkout,
+                          body: {
+                            'payment': {
+                              'method': 'card',
+                              'provider': 'razorpay',
+                              'amount': total,
+                            },
+                            'shipping_address': {
+                              'line1': addr.line1,
+                              'city': addr.city,
+                              'state': addr.state,
+                              'zip': addr.pincode,
+                              'country': 'India',
+                            },
+                          },
+                        );
+
+                        if (!context.mounted) return;
+
+                        if (json['success'] == false) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                (json['msg'] as String?) ?? 'Checkout failed',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                      } catch (e) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Checkout error: $e')),
+                        );
+                        return;
+                      }
+
+                      if (!context.mounted) return;
                       context.read<CartCubit>().clear();
                       Navigator.of(context).pushReplacement(
                         PageRouteBuilder(
@@ -706,7 +751,11 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
                                 borderRadius: BorderRadius.circular(14),
                               ),
                             ),
-                            onPressed: () => Navigator.of(context).pop(),
+                            onPressed: () {
+                              Navigator.of(
+                                context,
+                              ).popUntil((route) => route.isFirst);
+                            },
                             child: const Text(
                               'Continue Shopping',
                               style: TextStyle(

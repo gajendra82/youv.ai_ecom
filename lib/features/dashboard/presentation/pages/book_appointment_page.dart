@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../auth/auth_gate.dart';
 
 class BookAppointmentPage extends StatefulWidget {
   const BookAppointmentPage({super.key});
@@ -294,7 +295,9 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
               ),
             ),
             onPressed: _selectedSlotIndex >= 0
-                ? () {
+                ? () async {
+                    final loggedIn = await ensureAuthenticated(context);
+                    if (!loggedIn || !context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Appointment booked successfully!'),

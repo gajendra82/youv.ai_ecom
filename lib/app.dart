@@ -1,37 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:http/http.dart' as http;
 
+import 'core/network/api_client.dart';
 import 'core/theme/app_theme.dart';
+import 'features/auth/presentation/bloc/auth_cubit.dart';
 import 'features/cart/presentation/bloc/cart_cubit.dart';
 import 'features/shop/data/repositories/product_repository.dart';
 import 'features/shop/presentation/bloc/product_bloc.dart';
 import 'features/shop/presentation/pages/home_shell_page.dart';
 
 class YouvAiApp extends StatelessWidget {
-  const YouvAiApp({super.key, ProductRepository? repository})
-    : _repository = repository;
+  const YouvAiApp({super.key, ApiClient? apiClient}) : _apiClient = apiClient;
 
-  final ProductRepository? _repository;
+  final ApiClient? _apiClient;
 
   @override
   Widget build(BuildContext context) {
-    final repository =
-        _repository ??
-        HttpProductRepository(
-          client: http.Client(),
-          baseUrl: 'https://fakestoreapi.com',
-        );
+    final apiClient = _apiClient ?? ApiClient();
 
-    return RepositoryProvider<ProductRepository>.value(
-      value: repository,
+    final repository = HttpProductRepository(apiClient: apiClient);
+
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<ApiClient>.value(value: apiClient),
+        RepositoryProvider<ProductRepository>.value(value: repository),
+      ],
       child: MultiBlocProvider(
         providers: [
-          BlocProvider(create: (_) => CartCubit()),
+          BlocProvider(create: (_) => AuthCubit(apiClient: apiClient)),
+          BlocProvider(create: (_) => CartCubit(apiClient: apiClient)),
           BlocProvider(
-            create: (context) =>
-                ProductBloc(context.read<ProductRepository>())
-                  ..add(const ProductsRequested()),
+            create: (context) => ProductBloc(context.read<ProductRepository>()),
           ),
         ],
         child: MaterialApp(

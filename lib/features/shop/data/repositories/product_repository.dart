@@ -1,36 +1,33 @@
-import 'dart:convert';
-
-import 'package:http/http.dart' as http;
-
-import '../models/product_model.dart';
+import '../../../shop/data/models/product_model.dart';
+import '../../../../core/constants/api_constants.dart';
+import '../../../../core/network/api_client.dart';
 
 abstract class ProductRepository {
   Future<List<ProductModel>> fetchProducts();
 }
 
 class HttpProductRepository implements ProductRepository {
-  HttpProductRepository({required this.client, required this.baseUrl});
+  HttpProductRepository({required this.apiClient});
 
-  final http.Client client;
-  final String baseUrl;
+  final ApiClient apiClient;
 
   @override
   Future<List<ProductModel>> fetchProducts() async {
-    final uri = Uri.parse('$baseUrl/products');
-    final response = await client.get(uri);
+    final json = await apiClient.get(ApiConstants.products);
 
-    if (response.statusCode != 200) {
+    if (json['success'] == false) {
       throw ProductApiException(
-        'Failed to load products (${response.statusCode})',
+        (json['msg'] as String?) ?? 'Failed to load products',
       );
     }
 
-    final decoded = jsonDecode(response.body);
-    if (decoded is! List) {
+    // API may return products under `data` key or directly as a list
+    final rawProducts = json['data'];
+    if (rawProducts is! List) {
       throw const ProductApiException('Unexpected API response format.');
     }
 
-    return decoded
+    return rawProducts
         .whereType<Map<String, dynamic>>()
         .map(ProductModel.fromJson)
         .toList(growable: false);

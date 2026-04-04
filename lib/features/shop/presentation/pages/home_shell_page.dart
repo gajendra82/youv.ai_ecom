@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../auth/presentation/bloc/auth_cubit.dart';
+import '../../../auth/presentation/pages/profile_page.dart';
 import '../../../cart/presentation/bloc/cart_cubit.dart';
 import '../../../cart/presentation/pages/cart_page.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart';
+import '../bloc/product_bloc.dart';
 import 'shop_page.dart';
 
 class HomeShellPage extends StatefulWidget {
@@ -16,15 +19,33 @@ class HomeShellPage extends StatefulWidget {
 
 class _HomeShellPageState extends State<HomeShellPage> {
   int _index = 0;
+  bool _productsFetched = false;
 
   void _goToShop() => setState(() => _index = 1);
 
   @override
   Widget build(BuildContext context) {
+    return BlocListener<AuthCubit, AuthState>(
+      listener: (context, authState) {
+        if (authState.isLoggedIn && !_productsFetched) {
+          _productsFetched = true;
+          context.read<ProductBloc>().add(const ProductsRequested());
+          context.read<CartCubit>().fetchCart();
+        }
+        if (!authState.isLoggedIn) {
+          _productsFetched = false;
+        }
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     final pages = [
       DashboardPage(onNavigateToShop: _goToShop),
       const ShopPage(),
       const CartPage(),
+      const ProfilePage(),
     ];
 
     return Scaffold(
@@ -65,6 +86,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
               },
             ),
             label: 'Cart',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profile',
           ),
         ],
       ),
