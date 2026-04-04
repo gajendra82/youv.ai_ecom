@@ -32,7 +32,9 @@ class DashboardPage extends StatelessWidget {
           const SliverToBoxAdapter(child: SizedBox(height: 28)),
           // const SliverToBoxAdapter(child: _BookAppointmentSection()),
           // const SliverToBoxAdapter(child: SizedBox(height: 28)),
-          const SliverToBoxAdapter(child: _FeaturedProductsSection()),
+          SliverToBoxAdapter(
+            child: _FeaturedProductsSection(onViewAll: onNavigateToShop),
+          ),
           const SliverToBoxAdapter(child: SizedBox(height: 28)),
           const SliverToBoxAdapter(child: _SkinConcernsSection()),
           const SliverToBoxAdapter(child: SizedBox(height: 28)),
@@ -377,7 +379,9 @@ class _BookAppointmentSection extends StatelessWidget {
 }
 
 class _FeaturedProductsSection extends StatelessWidget {
-  const _FeaturedProductsSection();
+  const _FeaturedProductsSection({this.onViewAll});
+
+  final VoidCallback? onViewAll;
 
   @override
   Widget build(BuildContext context) {
@@ -423,7 +427,7 @@ class _FeaturedProductsSection extends StatelessWidget {
                 ),
               ),
               TextButton(
-                onPressed: () {},
+                onPressed: onViewAll,
                 child: Text(
                   'View All',
                   style: GoogleFonts.poppins(
@@ -537,30 +541,30 @@ class _BeforeAfterSection extends StatelessWidget {
         label: 'Acne Reduction',
         beforeDesc: 'Severe acne breakout',
         afterDesc: 'Clear skin after 8 weeks',
-        beforeImage: 'https://picsum.photos/seed/acne_before/200/160',
-        afterImage: 'https://picsum.photos/seed/acne_after/200/160',
+        beforeImage: 'assets/images/Before.png',
+        afterImage: 'assets/images/After.png',
       ),
-      _BeforeAfterData(
-        label: 'Pigmentation Care',
-        beforeDesc: 'Dark spots & patches',
-        afterDesc: 'Even-toned skin in 6 weeks',
-        beforeImage: 'https://picsum.photos/seed/pigment_before/200/160',
-        afterImage: 'https://picsum.photos/seed/pigment_after/200/160',
-      ),
-      _BeforeAfterData(
-        label: 'Brightening Peel',
-        beforeDesc: 'Dull complexion',
-        afterDesc: 'Radiant glow post-treatment',
-        beforeImage: 'https://picsum.photos/seed/bright_before/200/160',
-        afterImage: 'https://picsum.photos/seed/bright_after/200/160',
-      ),
-      _BeforeAfterData(
-        label: 'Hair Regrowth',
-        beforeDesc: 'Visible hair thinning',
-        afterDesc: 'Thicker growth in 12 weeks',
-        beforeImage: 'https://picsum.photos/seed/hair_before/200/160',
-        afterImage: 'https://picsum.photos/seed/hair_after/200/160',
-      ),
+      // _BeforeAfterData(
+      //   label: 'Pigmentation Care',
+      //   beforeDesc: 'Dark spots & patches',
+      //   afterDesc: 'Even-toned skin in 6 weeks',
+      //   beforeImage: 'assets/images/Before.png',
+      //   afterImage: 'assets/images/After.png',
+      // ),
+      // _BeforeAfterData(
+      //   label: 'Brightening Peel',
+      //   beforeDesc: 'Dull complexion',
+      //   afterDesc: 'Radiant glow post-treatment',
+      //   beforeImage: 'assets/images/Before.png',
+      //   afterImage: 'assets/images/After.png',
+      // ),
+      // _BeforeAfterData(
+      //   label: 'Hair Regrowth',
+      //   beforeDesc: 'Visible hair thinning',
+      //   afterDesc: 'Thicker growth in 12 weeks',
+      //   beforeImage: 'assets/images/Before.png',
+      //   afterImage: 'assets/images/After.png',
+      // ),
     ];
 
     return Padding(
@@ -679,7 +683,7 @@ class _BeforeAfterPanel extends StatelessWidget {
         children: [
           Expanded(
             child: imageUrl != null
-                ? Image.network(
+                ? Image.asset(
                     imageUrl!,
                     width: double.infinity,
                     fit: BoxFit.cover,
@@ -802,6 +806,15 @@ class _ProductCard extends StatelessWidget {
 
   final _ProductData product;
 
+  ProductModel get _cartProduct => ProductModel(
+    id: product.id,
+    title: product.name,
+    description: product.concern,
+    category: 'Skincare',
+    image: 'assets/images/youvai_logo.png',
+    price: product.numericPrice,
+  );
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -884,63 +897,95 @@ class _ProductCard extends StatelessWidget {
                       const Spacer(),
                       BlocBuilder<CartCubit, CartState>(
                         builder: (context, cartState) {
-                          final inCart = cartState.items.any(
-                            (item) => item.product.id == product.id,
-                          );
+                          final cartItem = cartState.items
+                              .where((item) => item.product.id == product.id)
+                              .firstOrNull;
+                          final quantity = cartItem?.quantity ?? 0;
+
+                          if (quantity > 0) {
+                            return Container(
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: AppColors.roseSoft,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: AppColors.maroon.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _StepperButton(
+                                    icon: quantity == 1
+                                        ? Icons.delete_outline_rounded
+                                        : Icons.remove_rounded,
+                                    onTap: () {
+                                      context.read<CartCubit>().updateQuantity(
+                                        product.id,
+                                        quantity - 1,
+                                      );
+                                    },
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    child: Text(
+                                      '$quantity',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.maroon,
+                                      ),
+                                    ),
+                                  ),
+                                  _StepperButton(
+                                    icon: Icons.add_rounded,
+                                    onTap: () {
+                                      context.read<CartCubit>().addProduct(
+                                        _cartProduct,
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+
                           return AnimatedSwitcher(
                             duration: const Duration(milliseconds: 250),
                             transitionBuilder: (child, anim) =>
                                 ScaleTransition(scale: anim, child: child),
-                            child: inCart
-                                ? IconButton.filled(
-                                    key: const ValueKey('added'),
-                                    onPressed: null,
-                                    style: IconButton.styleFrom(
-                                      backgroundColor: Colors.green,
-                                      disabledBackgroundColor: Colors.green,
-                                      foregroundColor: Colors.white,
-                                      minimumSize: const Size(32, 32),
+                            child: IconButton.filled(
+                              key: const ValueKey('add'),
+                              onPressed: () {
+                                context.read<CartCubit>().addProduct(
+                                  _cartProduct,
+                                );
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        '${product.name} added to cart',
+                                      ),
+                                      duration: const Duration(seconds: 1),
+                                      behavior: SnackBarBehavior.floating,
                                     ),
-                                    icon: const Icon(Icons.check, size: 16),
-                                  )
-                                : IconButton.filled(
-                                    key: const ValueKey('add'),
-                                    onPressed: () {
-                                      final model = ProductModel(
-                                        id: product.id,
-                                        title: product.name,
-                                        description: product.concern,
-                                        category: 'Skincare',
-                                        image: '',
-                                        price: product.numericPrice,
-                                      );
-                                      context.read<CartCubit>().addProduct(
-                                        model,
-                                      );
-                                      ScaffoldMessenger.of(context)
-                                        ..hideCurrentSnackBar()
-                                        ..showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              '${product.name} added to cart',
-                                            ),
-                                            duration: const Duration(
-                                              seconds: 1,
-                                            ),
-                                            behavior: SnackBarBehavior.floating,
-                                          ),
-                                        );
-                                    },
-                                    style: IconButton.styleFrom(
-                                      backgroundColor: AppColors.pink,
-                                      foregroundColor: Colors.white,
-                                      minimumSize: const Size(32, 32),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.add_shopping_cart_outlined,
-                                      size: 16,
-                                    ),
-                                  ),
+                                  );
+                              },
+                              style: IconButton.styleFrom(
+                                backgroundColor: AppColors.pink,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(32, 32),
+                              ),
+                              icon: const Icon(
+                                Icons.add_shopping_cart_outlined,
+                                size: 16,
+                              ),
+                            ),
                           );
                         },
                       ),
@@ -956,140 +1001,64 @@ class _ProductCard extends StatelessWidget {
   }
 }
 
-class _OffersSlider extends StatefulWidget {
-  const _OffersSlider();
+class _StepperButton extends StatelessWidget {
+  const _StepperButton({required this.icon, required this.onTap});
 
-  @override
-  State<_OffersSlider> createState() => _OffersSliderState();
-}
-
-class _OffersSliderState extends State<_OffersSlider> {
-  static const _offers = [
-    _OfferData(
-      title: 'Glow Week Offer',
-      subtitle: 'Up to 30% OFF on laser and peel packages',
-      cta: 'Explore Offers',
-    ),
-    _OfferData(
-      title: 'Derm-Curated Kits',
-      subtitle: 'Buy 2 products and get free skin analysis',
-      cta: 'Shop Kits',
-    ),
-    _OfferData(
-      title: 'First Visit Benefit',
-      subtitle: 'Complimentary consultation for new clients',
-      cta: 'Claim Now',
-    ),
-  ];
-
-  int _activeIndex = 0;
+  final IconData icon;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: PageView.builder(
-            onPageChanged: (index) {
-              setState(() {
-                _activeIndex = index;
-              });
-            },
-            itemCount: _offers.length,
-            itemBuilder: (_, i) {
-              final offer = _offers[i];
-              return Container(
-                margin: const EdgeInsets.only(right: 8),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: AppColors.rose.withValues(alpha: 0.4),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.maroon.withValues(alpha: 0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            offer.title,
-                            style: GoogleFonts.poppins(
-                              color: AppColors.maroon,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                            ),
-                          ),
-                          Text(
-                            offer.subtitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
-                              color: AppColors.subText,
-                              fontSize: 12,
-                              height: 1.3,
-                            ),
-                          ),
-                          Text(
-                            offer.cta,
-                            style: GoogleFonts.poppins(
-                              color: AppColors.maroon,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: const BoxDecoration(
-                        color: AppColors.roseSoft,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Image.asset(
-                        'assets/images/youvai_logo.png',
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: SizedBox(
+          width: 32,
+          height: 34,
+          child: Icon(icon, size: 18, color: AppColors.maroon),
+        ),
+      ),
+    );
+  }
+}
+
+class _OffersSlider extends StatelessWidget {
+  const _OffersSlider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.rose.withValues(alpha: 0.4)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.maroon.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Center(
+        child: Container(
+          width: 88,
+          height: 88,
+          decoration: const BoxDecoration(
+            color: AppColors.roseSoft,
+            shape: BoxShape.circle,
+          ),
+          padding: const EdgeInsets.all(12),
+          child: Image.asset(
+            'assets/images/youvai_logo.png',
+            fit: BoxFit.contain,
           ),
         ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(
-            _offers.length,
-            (index) => AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              width: _activeIndex == index ? 14 : 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: _activeIndex == index
-                    ? AppColors.maroon
-                    : AppColors.border,
-                borderRadius: BorderRadius.circular(20),
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -1122,18 +1091,6 @@ class _ProductData {
   final String concern;
   final String price;
   final double numericPrice;
-}
-
-class _OfferData {
-  const _OfferData({
-    required this.title,
-    required this.subtitle,
-    required this.cta,
-  });
-
-  final String title;
-  final String subtitle;
-  final String cta;
 }
 
 class _BeforeAfterData {

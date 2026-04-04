@@ -81,10 +81,32 @@ class CartPage extends StatelessWidget {
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: Image.network(
-                              item.product.image,
-                              fit: BoxFit.contain,
-                            ),
+                            child: item.product.image.isEmpty
+                                ? Container(
+                                    color: AppColors.roseSoft,
+                                    alignment: Alignment.center,
+                                    child: const Icon(
+                                      Icons.shopping_bag_outlined,
+                                      color: AppColors.maroon,
+                                    ),
+                                  )
+                                : item.product.image.startsWith('assets/')
+                                ? Image.asset(
+                                    item.product.image,
+                                    fit: BoxFit.contain,
+                                  )
+                                : Image.network(
+                                    item.product.image,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, _, _) => Container(
+                                      color: AppColors.roseSoft,
+                                      alignment: Alignment.center,
+                                      child: const Icon(
+                                        Icons.shopping_bag_outlined,
+                                        color: AppColors.maroon,
+                                      ),
+                                    ),
+                                  ),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -119,31 +141,51 @@ class CartPage extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        DropdownButton<int>(
-                          value: item.quantity,
-                          items: List.generate(10, (i) => i + 1)
-                              .map(
-                                (value) => DropdownMenuItem(
-                                  value: value,
-                                  child: Text('$value'),
+                        const SizedBox(width: 12),
+                        Container(
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: AppColors.roseSoft,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: AppColors.maroon.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _StepperButton(
+                                icon: item.quantity == 1
+                                    ? Icons.delete_outline_rounded
+                                    : Icons.remove_rounded,
+                                onTap: () => context
+                                    .read<CartCubit>()
+                                    .updateQuantity(
+                                      item.product.id,
+                                      item.quantity - 1,
+                                    ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
                                 ),
-                              )
-                              .toList(growable: false),
-                          onChanged: (value) {
-                            if (value != null) {
-                              context.read<CartCubit>().updateQuantity(
-                                item.product.id,
-                                value,
-                              );
-                            }
-                          },
-                        ),
-                        IconButton(
-                          onPressed: () => context
-                              .read<CartCubit>()
-                              .removeProduct(item.product.id),
-                          icon: const Icon(Icons.delete_outline),
+                                child: Text(
+                                  '${item.quantity}',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.maroon,
+                                  ),
+                                ),
+                              ),
+                              _StepperButton(
+                                icon: Icons.add_rounded,
+                                onTap: () => context
+                                    .read<CartCubit>()
+                                    .addProduct(item.product),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -219,6 +261,29 @@ class CartPage extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _StepperButton extends StatelessWidget {
+  const _StepperButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: SizedBox(
+          width: 36,
+          height: 36,
+          child: Icon(icon, size: 18, color: AppColors.maroon),
+        ),
+      ),
     );
   }
 }
