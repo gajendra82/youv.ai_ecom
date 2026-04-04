@@ -30,8 +30,8 @@ class DashboardPage extends StatelessWidget {
             child: _QuickActionsSection(onNavigateToShop: onNavigateToShop),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 28)),
-          const SliverToBoxAdapter(child: _BookAppointmentSection()),
-          const SliverToBoxAdapter(child: SizedBox(height: 28)),
+          // const SliverToBoxAdapter(child: _BookAppointmentSection()),
+          // const SliverToBoxAdapter(child: SizedBox(height: 28)),
           const SliverToBoxAdapter(child: _FeaturedProductsSection()),
           const SliverToBoxAdapter(child: SizedBox(height: 28)),
           const SliverToBoxAdapter(child: _SkinConcernsSection()),
@@ -266,7 +266,7 @@ class _QuickActionsSection extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           SizedBox(
-            height: 130,
+            height: 140,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: actions.length,
@@ -537,21 +537,29 @@ class _BeforeAfterSection extends StatelessWidget {
         label: 'Acne Reduction',
         beforeDesc: 'Severe acne breakout',
         afterDesc: 'Clear skin after 8 weeks',
+        beforeImage: 'https://picsum.photos/seed/acne_before/200/160',
+        afterImage: 'https://picsum.photos/seed/acne_after/200/160',
       ),
       _BeforeAfterData(
         label: 'Pigmentation Care',
         beforeDesc: 'Dark spots & patches',
         afterDesc: 'Even-toned skin in 6 weeks',
+        beforeImage: 'https://picsum.photos/seed/pigment_before/200/160',
+        afterImage: 'https://picsum.photos/seed/pigment_after/200/160',
       ),
       _BeforeAfterData(
         label: 'Brightening Peel',
         beforeDesc: 'Dull complexion',
         afterDesc: 'Radiant glow post-treatment',
+        beforeImage: 'https://picsum.photos/seed/bright_before/200/160',
+        afterImage: 'https://picsum.photos/seed/bright_after/200/160',
       ),
       _BeforeAfterData(
         label: 'Hair Regrowth',
         beforeDesc: 'Visible hair thinning',
         afterDesc: 'Thicker growth in 12 weeks',
+        beforeImage: 'https://picsum.photos/seed/hair_before/200/160',
+        afterImage: 'https://picsum.photos/seed/hair_after/200/160',
       ),
     ];
 
@@ -616,26 +624,30 @@ class _BeforeAfterCard extends StatelessWidget {
               ),
             ),
           ),
-          Row(
-            children: [
-              Expanded(
-                child: _BeforeAfterPanel(
-                  tag: 'BEFORE',
-                  tagColor: AppColors.subText,
-                  description: data.beforeDesc,
-                  bgColor: const Color(0xFFF0F0F2),
+          IntrinsicHeight(
+            child: Row(
+              children: [
+                Expanded(
+                  child: _BeforeAfterPanel(
+                    tag: 'BEFORE',
+                    tagColor: AppColors.subText,
+                    description: data.beforeDesc,
+                    bgColor: const Color(0xFFF0F0F2),
+                    imageUrl: data.beforeImage,
+                  ),
                 ),
-              ),
-              Container(width: 1, height: 120, color: AppColors.border),
-              Expanded(
-                child: _BeforeAfterPanel(
-                  tag: 'AFTER',
-                  tagColor: AppColors.maroon,
-                  description: data.afterDesc,
-                  bgColor: AppColors.roseSoft,
+                Container(width: 1, color: AppColors.border),
+                Expanded(
+                  child: _BeforeAfterPanel(
+                    tag: 'AFTER',
+                    tagColor: AppColors.maroon,
+                    description: data.afterDesc,
+                    bgColor: AppColors.roseSoft,
+                    imageUrl: data.afterImage,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -649,23 +661,38 @@ class _BeforeAfterPanel extends StatelessWidget {
     required this.tagColor,
     required this.description,
     required this.bgColor,
+    this.imageUrl,
   });
 
   final String tag;
   final Color tagColor;
   final String description;
   final Color bgColor;
+  final String? imageUrl;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 120,
+      height: 160,
       color: bgColor,
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.image_outlined, size: 32, color: AppColors.subText),
-          const SizedBox(height: 6),
+          Expanded(
+            child: imageUrl != null
+                ? Image.network(
+                    imageUrl!,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  )
+                : const Center(
+                    child: Icon(
+                      Icons.image_outlined,
+                      size: 32,
+                      color: AppColors.subText,
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 4),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
@@ -691,6 +718,7 @@ class _BeforeAfterPanel extends StatelessWidget {
               style: const TextStyle(fontSize: 11, color: AppColors.subText),
             ),
           ),
+          const SizedBox(height: 6),
         ],
       ),
     );
@@ -1113,9 +1141,13 @@ class _BeforeAfterData {
     required this.label,
     required this.beforeDesc,
     required this.afterDesc,
+    this.beforeImage,
+    this.afterImage,
   });
 
   final String label;
   final String beforeDesc;
   final String afterDesc;
+  final String? beforeImage;
+  final String? afterImage;
 }
