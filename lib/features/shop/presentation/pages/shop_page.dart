@@ -3,8 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../auth/auth_gate.dart';
-import '../../../auth/presentation/bloc/auth_cubit.dart';
+
 import '../../../cart/presentation/bloc/cart_cubit.dart';
 import '../../data/models/product_model.dart';
 import '../bloc/product_bloc.dart';
@@ -18,51 +17,17 @@ class ShopPage extends StatelessWidget {
     return BlocBuilder<ProductBloc, ProductState>(
       builder: (context, state) {
         if (state.status == ProductStatus.loading) {
-          return const Center(child: CircularProgressIndicator());
+          return Center(
+            child: CircularProgressIndicator(color: AppColors.deepBrick),
+          );
         }
 
-        // If products haven't been loaded yet, prompt the user to sign in
         if (state.status == ProductStatus.initial) {
-          return BlocBuilder<AuthCubit, AuthState>(
-            builder: (context, authState) {
-              if (authState.isLoggedIn) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  context.read<ProductBloc>().add(const ProductsRequested());
-                });
-                return const Center(child: CircularProgressIndicator());
-              }
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.storefront_outlined,
-                        size: 48,
-                        color: AppColors.subText,
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Sign in to browse products',
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: AppColors.subText,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.pink,
-                        ),
-                        onPressed: () => ensureAuthenticated(context),
-                        child: const Text('Sign In'),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            context.read<ProductBloc>().add(const ProductsRequested());
+          });
+          return Center(
+            child: CircularProgressIndicator(color: AppColors.deepBrick),
           );
         }
 
@@ -73,22 +38,52 @@ class ShopPage extends StatelessWidget {
         }
 
         return RefreshIndicator(
-          color: AppColors.maroon,
+          color: AppColors.deepBrick,
           onRefresh: () async =>
               context.read<ProductBloc>().add(const ProductsRequested()),
           child: CustomScrollView(
             slivers: [
-              // ── Top padding + Title ──
+              // ── Header ──
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                  child: Text(
-                    'Shop',
-                    style: GoogleFonts.poppins(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.maroon,
-                    ),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  child: Row(
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Shop',
+                            style: GoogleFonts.poppins(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.darkMaroon,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                          Text(
+                            'Clinically-backed skincare',
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              color: AppColors.subText,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          gradient: AppColors.brandGradient,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.tune_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -98,39 +93,56 @@ class ShopPage extends StatelessWidget {
                 child: SizedBox(
                   height: 52,
                   child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
                     scrollDirection: Axis.horizontal,
                     itemCount: state.categories.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    separatorBuilder: (_, i) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
                       final category = state.categories[index];
                       final selected = category == state.selectedCategory;
 
-                      return FilterChip(
-                        selected: selected,
-                        label: Text(category),
-                        labelStyle: GoogleFonts.poppins(
-                          fontSize: 13,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: selected ? Colors.white : AppColors.text,
+                      return GestureDetector(
+                        onTap: () => context.read<ProductBloc>().add(
+                          ProductCategoryChanged(category),
                         ),
-                        backgroundColor: AppColors.surface,
-                        selectedColor: AppColors.maroon,
-                        checkmarkColor: Colors.white,
-                        side: BorderSide(
-                          color: selected ? AppColors.maroon : AppColors.border,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: selected ? AppColors.brandGradient : null,
+                            color: selected ? null : AppColors.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: selected
+                                  ? Colors.transparent
+                                  : AppColors.border,
+                            ),
+                            boxShadow: selected
+                                ? [
+                                    BoxShadow(
+                                      color: AppColors.deepBrick.withValues(
+                                        alpha: 0.25,
+                                      ),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Text(
+                            category,
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              fontWeight: selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: selected ? Colors.white : AppColors.text,
+                            ),
+                          ),
                         ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        onSelected: (_) {
-                          context.read<ProductBloc>().add(
-                            ProductCategoryChanged(category),
-                          );
-                        },
                       );
                     },
                   ),
@@ -140,20 +152,34 @@ class ShopPage extends StatelessWidget {
               // ── Product count ──
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-                  child: Text(
-                    '${state.visibleProducts.length} products',
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: AppColors.subText,
-                    ),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 4,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          gradient: AppColors.brandGradient,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${state.visibleProducts.length} products',
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.subText,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
 
               // ── Product grid ──
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 sliver: SliverGrid.builder(
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
@@ -176,6 +202,7 @@ class ShopPage extends StatelessWidget {
   }
 }
 
+
 class _ProductCard extends StatelessWidget {
   const _ProductCard({required this.product});
 
@@ -184,23 +211,20 @@ class _ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ProductDetailsPage(product: product),
-          ),
-        );
-      },
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ProductDetailsPage(product: product),
+        ),
+      ),
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.border, width: 0.8),
           boxShadow: [
             BoxShadow(
-              color: AppColors.maroon.withValues(alpha: 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              color: AppColors.deepBrick.withValues(alpha: 0.07),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
             ),
           ],
         ),
@@ -214,7 +238,7 @@ class _ProductCard extends StatelessWidget {
                   Container(
                     width: double.infinity,
                     decoration: const BoxDecoration(
-                      color: Color(0xFFF5F1EF),
+                      color: Color(0xFFF5EDED),
                       borderRadius: BorderRadius.vertical(
                         top: Radius.circular(18),
                       ),
@@ -226,11 +250,11 @@ class _ProductCard extends StatelessWidget {
                       child: Image.network(
                         product.image,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => Center(
+                        errorBuilder: (_, err, stack) => Center(
                           child: Icon(
-                            Icons.image_outlined,
+                            Icons.spa_outlined,
                             size: 40,
-                            color: AppColors.border,
+                            color: AppColors.mediumRose,
                           ),
                         ),
                       ),
@@ -243,17 +267,17 @@ class _ProductCard extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
-                        vertical: 3,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.maroon,
+                        gradient: AppColors.brandGradient,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         '${product.discountPercent}% OFF',
                         style: GoogleFonts.poppins(
                           fontSize: 10,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           color: Colors.white,
                         ),
                       ),
@@ -286,31 +310,40 @@ class _ProductCard extends StatelessWidget {
                     style: GoogleFonts.poppins(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.maroon,
+                      color: AppColors.deepBrick,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  // Add-to-cart / Qty stepper
                   BlocBuilder<CartCubit, CartState>(
                     builder: (context, cartState) {
                       final cartItem = cartState.items.where(
                         (item) => item.product.id == product.id,
                       );
-                      final qty = cartItem.isNotEmpty
-                          ? cartItem.first.quantity
-                          : 0;
+                      final qty =
+                          cartItem.isNotEmpty ? cartItem.first.quantity : 0;
 
                       if (qty == 0) {
-                        return SizedBox(
+                        return Container(
                           width: double.infinity,
-                          height: 34,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            gradient: AppColors.brandGradient,
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.deepBrick.withValues(
+                                  alpha: 0.2,
+                                ),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.maroon,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
                               ),
@@ -329,27 +362,29 @@ class _ProductCard extends StatelessWidget {
                                       '${product.shortTitle} added',
                                     ),
                                     duration: const Duration(seconds: 1),
-                                    behavior: SnackBarBehavior.floating,
                                   ),
                                 );
                             },
                             icon: const Icon(
                               Icons.add_shopping_cart_rounded,
-                              size: 16,
+                              size: 15,
+                              color: Colors.white,
                             ),
-                            label: const Text('Add'),
+                            label: const Text(
+                              'Add',
+                              style: TextStyle(color: Colors.white),
+                            ),
                           ),
                         );
                       }
 
-                      // ── Qty stepper ──
                       return Container(
-                        height: 34,
+                        height: 36,
                         decoration: BoxDecoration(
-                          color: AppColors.roseSoft,
+                          color: AppColors.mauveLight,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: AppColors.maroon.withValues(alpha: 0.3),
+                            color: AppColors.deepBrick.withValues(alpha: 0.3),
                           ),
                         ),
                         child: Row(
@@ -358,12 +393,9 @@ class _ProductCard extends StatelessWidget {
                               icon: qty == 1
                                   ? Icons.delete_outline_rounded
                                   : Icons.remove_rounded,
-                              onTap: () {
-                                context.read<CartCubit>().updateQuantity(
-                                  product.id,
-                                  qty - 1,
-                                );
-                              },
+                              onTap: () => context
+                                  .read<CartCubit>()
+                                  .updateQuantity(product.id, qty - 1),
                             ),
                             Expanded(
                               child: Center(
@@ -372,16 +404,15 @@ class _ProductCard extends StatelessWidget {
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.maroon,
+                                    color: AppColors.deepBrick,
                                   ),
                                 ),
                               ),
                             ),
                             _StepperButton(
                               icon: Icons.add_rounded,
-                              onTap: () {
-                                context.read<CartCubit>().addProduct(product);
-                              },
+                              onTap: () =>
+                                  context.read<CartCubit>().addProduct(product),
                             ),
                           ],
                         ),
@@ -413,8 +444,8 @@ class _StepperButton extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(
           width: 36,
-          height: 34,
-          child: Icon(icon, size: 18, color: AppColors.maroon),
+          height: 36,
+          child: Icon(icon, size: 18, color: AppColors.deepBrick),
         ),
       ),
     );
@@ -430,23 +461,56 @@ class _ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.cloud_off_outlined,
-              size: 42,
-              color: AppColors.subText,
+            Container(
+              width: 70,
+              height: 70,
+              decoration: BoxDecoration(
+                color: AppColors.mauveLight,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Icon(
+                Icons.cloud_off_outlined,
+                size: 34,
+                color: AppColors.deepBrick,
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () =>
-                  context.read<ProductBloc>().add(const ProductsRequested()),
-              style: FilledButton.styleFrom(backgroundColor: AppColors.pink),
-              child: const Text('Retry'),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                color: AppColors.subText,
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              decoration: BoxDecoration(
+                gradient: AppColors.brandGradient,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () =>
+                    context.read<ProductBloc>().add(const ProductsRequested()),
+                child: Text(
+                  'Retry',
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
           ],
         ),

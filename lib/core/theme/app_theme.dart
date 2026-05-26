@@ -2,25 +2,47 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppColors {
-  // ── Brand colors from youV.ai logo ──
-  static const maroon = Color(0xFF5C2434); // ".ai" dark maroon
-  static const rose = Color(0xFFD4929A); // "you" soft rose pink
-  static const roseSoft = Color(0xFFFAE8EB); // very light rose tint
+  // ── Brand gradient: #eaabad → #c89fa1 → #663635 → #4a2524 ──
+  static const darkMaroon = Color(0xFF4A2524); // deepest – text / dark brand
+  static const deepBrick = Color(0xFF663635);  // primary brand / CTAs
+  static const mediumRose = Color(0xFFC89FA1); // secondary / mid accent
+  static const lightMauve = Color(0xFFEAABAD); // light highlight / chips
 
   // ── Neutral palette ──
-  static const background = Color(0xFFFAF8F7); // warm off-white
+  static const background = Color(0xFFFAF5F5); // warm off-white
   static const surface = Colors.white;
-  static const border = Color(0xFFE8E1DE); // warm gray
-  static const text = Color(0xFF2D2226); // warm dark (maroon-tinted)
-  static const subText = Color(0xFF8A7E82); // warm medium gray
+  static const mauveLight = Color(0xFFF5EBEB); // very soft background tint
+  static const border = Color(0xFFE8DCDC);     // warm mauve-gray
+  static const text = Color(0xFF2D1F1F);       // near-black maroon-tinted
+  static const subText = Color(0xFF8A7070);    // muted mauve-gray
 
-  // ── Semantic accents ──
-  static const accent = Color(0xFFE8B4A2); // warm peach complement
+  // ── Semantic ──
+  static const accent = Color(0xFFD4A0A2); // warm coral accent
+  static const goldLight = Color(0xFFFFF3CD);
+  static const goldDark = Color(0xFFB8860B);
 
-  // ── Legacy aliases (so existing code keeps compiling) ──
-  static const pink = maroon;
-  static const pinkSoft = roseSoft;
-  static const blueSoft = Color(0xFFF5EEEB); // warm cream (replaces blue)
+  // ── Gradient stops ──
+  static const gradientColors = [
+    Color(0xFFEAABAD),
+    Color(0xFFC89FA1),
+    Color(0xFF663635),
+    Color(0xFF4A2524),
+  ];
+
+  static const LinearGradient brandGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    stops: [0.0, 0.3, 0.7, 1.0],
+    colors: gradientColors,
+  );
+
+  // ── Legacy aliases ──
+  static const maroon = deepBrick;
+  static const rose = mediumRose;
+  static const roseSoft = mauveLight;
+  static const pink = deepBrick;
+  static const pinkSoft = mauveLight;
+  static const blueSoft = Color(0xFFF5EEEB);
 }
 
 class AppTheme {
@@ -43,7 +65,10 @@ class AppTheme {
         fontSize: 15,
         fontWeight: FontWeight.w400,
       ),
-      bodyMedium: GoogleFonts.poppins(color: AppColors.subText, fontSize: 13),
+      bodyMedium: GoogleFonts.poppins(
+        color: AppColors.subText,
+        fontSize: 13,
+      ),
       labelLarge: GoogleFonts.poppins(
         fontWeight: FontWeight.w600,
         fontSize: 14,
@@ -55,9 +80,9 @@ class AppTheme {
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.maroon,
-        primary: AppColors.maroon,
-        secondary: AppColors.rose,
+        seedColor: AppColors.deepBrick,
+        primary: AppColors.deepBrick,
+        secondary: AppColors.mediumRose,
         surface: AppColors.surface,
         brightness: Brightness.light,
       ),
@@ -82,60 +107,41 @@ class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surface,
-        selectedColor: AppColors.roseSoft,
+        selectedColor: AppColors.mauveLight,
         side: const BorderSide(color: AppColors.border, width: 0.8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        labelStyle: GoogleFonts.poppins(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-        ),
+        labelStyle: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.maroon,
+          backgroundColor: AppColors.deepBrick,
           foregroundColor: Colors.white,
-          textStyle: GoogleFonts.poppins(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          textStyle: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.maroon,
-          side: const BorderSide(color: AppColors.maroon),
-          textStyle: GoogleFonts.poppins(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          foregroundColor: AppColors.deepBrick,
+          side: const BorderSide(color: AppColors.deepBrick),
+          textStyle: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surface,
-        indicatorColor: AppColors.roseSoft,
+        indicatorColor: AppColors.mauveLight,
         elevation: 0,
         labelTextStyle: WidgetStatePropertyAll(
           GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w500),
         ),
       ),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.border,
-        thickness: 0.8,
-      ),
+      dividerTheme: const DividerThemeData(color: AppColors.border, thickness: 0.8),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: AppColors.maroon,
-        contentTextStyle: GoogleFonts.poppins(
-          color: Colors.white,
-          fontSize: 14,
-        ),
+        backgroundColor: AppColors.darkMaroon,
+        contentTextStyle: GoogleFonts.poppins(color: Colors.white, fontSize: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         behavior: SnackBarBehavior.floating,
       ),
