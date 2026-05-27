@@ -3,13 +3,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../auth/presentation/bloc/auth_cubit.dart';
 import '../../../auth/presentation/pages/profile_page.dart';
 import '../../../cart/presentation/bloc/cart_cubit.dart';
 import '../../../cart/presentation/pages/cart_page.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart';
 import '../bloc/product_bloc.dart';
 import 'shop_page.dart';
+
 
 class HomeShellPage extends StatefulWidget {
   const HomeShellPage({super.key});
@@ -21,7 +21,6 @@ class HomeShellPage extends StatefulWidget {
 class _HomeShellPageState extends State<HomeShellPage>
     with SingleTickerProviderStateMixin {
   int _index = 0;
-  bool _productsFetched = false;
 
   late final AnimationController _navAnim;
 
@@ -39,6 +38,14 @@ class _HomeShellPageState extends State<HomeShellPage>
       vsync: this,
       duration: const Duration(milliseconds: 250),
     )..forward();
+
+    // Fetch products for all users (guest and authenticated) and restore
+    // any locally persisted cart from the previous session.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<ProductBloc>().add(const ProductsRequested());
+      context.read<CartCubit>().loadLocalCart();
+    });
   }
 
   @override
@@ -49,32 +56,20 @@ class _HomeShellPageState extends State<HomeShellPage>
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<AuthCubit, AuthState>(
-      listener: (context, authState) {
-        if (authState.isLoggedIn && !_productsFetched) {
-          _productsFetched = true;
-          context.read<ProductBloc>().add(const ProductsRequested());
-          context.read<CartCubit>().fetchCart();
-        }
-        if (!authState.isLoggedIn) {
-          _productsFetched = false;
-        }
-      },
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        body: IndexedStack(
-          index: _index,
-          children: [
-            DashboardPage(onNavigateToShop: _goToShop),
-            const ShopPage(),
-            const CartPage(),
-            const ProfilePage(),
-          ],
-        ),
-        bottomNavigationBar: _FloatingNavBar(
-          selectedIndex: _index,
-          onDestinationSelected: _onDestinationSelected,
-        ),
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: IndexedStack(
+        index: _index,
+        children: [
+          DashboardPage(onNavigateToShop: _goToShop),
+          const ShopPage(),
+          const CartPage(),
+          const ProfilePage(),
+        ],
+      ),
+      bottomNavigationBar: _FloatingNavBar(
+        selectedIndex: _index,
+        onDestinationSelected: _onDestinationSelected,
       ),
     );
   }

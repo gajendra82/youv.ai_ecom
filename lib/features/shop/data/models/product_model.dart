@@ -95,6 +95,16 @@ class ProductModel extends Equatable {
 
   int get discountPercent => 5 + (id % 4);
 
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'description': description,
+        'category': category,
+        'image': image,
+        'price': price,
+        'variation_id': variationId,
+      };
+
   @override
   List<Object?> get props => [
     id,

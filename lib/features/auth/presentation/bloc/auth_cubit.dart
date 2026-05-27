@@ -130,9 +130,66 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  /// Login with phone (simulated – this API doesn't have phone OTP).
-  Future<String?> loginWithPhone({required String phone}) async {
-    return 'Phone OTP login is not supported by this API. Please use email login.';
+  /// Send OTP to the given mobile number via the API. Returns error or null.
+  Future<String?> sendOtp({required String phone}) async {
+    try {
+      final json = await apiClient.post(
+        ApiConstants.sendOtp,
+        auth: false,
+        body: {'mobile': phone},
+      );
+      if (json['success'] == false) {
+        return (json['msg'] as String?) ??
+            (json['message'] as String?) ??
+            'Failed to send OTP';
+      }
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  /// Verify OTP and log in with phone. Returns error message or null on success.
+  Future<String?> loginWithPhone({
+    required String phone,
+    required String otp,
+  }) async {
+    try {
+      final json = await apiClient.post(
+        ApiConstants.login,
+        auth: false,
+        body: {'mobile': phone, 'otp': otp},
+      );
+
+      if (json['success'] == false ||
+          json['message'] == 'Invalid credentials') {
+        return (json['msg'] as String?) ??
+            (json['message'] as String?) ??
+            'Invalid OTP';
+      }
+
+      final token =
+          json['token'] as String? ??
+          json['api_token'] as String? ??
+          (json['data'] is Map
+              ? (json['data']['api_token'] as String? ??
+                    json['data']['token'] as String?)
+              : null);
+
+      if (token == null) {
+        return 'Login succeeded but no token received';
+      }
+
+      await apiClient.saveToken(token);
+
+      final name = _extractName(json) ?? phone;
+      final email = _extractEmail(json) ?? '';
+
+      await _persistSession(name: name, email: email, phone: phone);
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
   }
 
   /// Fetch the authenticated user's profile from the API.
@@ -218,6 +275,11 @@ class AuthCubit extends Cubit<AuthState> {
     return (data['mobile'] as String?) ??
         (data['contact_no'] as String?) ??
         (data['contact_number'] as String?);
+  }
+
+  String? _extractEmail(Map<String, dynamic> json) {
+    final data = _resolveUserData(json);
+    return data['email'] as String?;
   }
 }
 
