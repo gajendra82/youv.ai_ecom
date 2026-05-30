@@ -17,26 +17,7 @@ class CheckoutPage extends StatefulWidget {
 }
 
 class _CheckoutPageState extends State<CheckoutPage> {
-  final List<_Address> _addresses = [
-    const _Address(
-      label: 'Home',
-      name: 'Gajendra',
-      line1: '12, Lotus Residency, Sector 5',
-      city: 'Jaipur',
-      state: 'Rajasthan',
-      pincode: '302017',
-      phone: '9876543210',
-    ),
-    const _Address(
-      label: 'Office',
-      name: 'Gajendra',
-      line1: '45, Tech Park, MG Road',
-      city: 'Bangalore',
-      state: 'Karnataka',
-      pincode: '560001',
-      phone: '9876543210',
-    ),
-  ];
+  final List<_Address> _addresses = [];
 
   int _selectedAddressIndex = 0;
 
@@ -72,10 +53,85 @@ class _CheckoutPageState extends State<CheckoutPage> {
             ),
           ),
           const SizedBox(height: 14),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              children: [
+Expanded(
+  child: _addresses.isEmpty
+      ? Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+
+              Icon(
+                Icons.location_off_outlined,
+                size: 70,
+                color: AppColors.subText.withValues(alpha: 0.4),
+              ),
+
+              const SizedBox(height: 16),
+
+              Text(
+                'No Address Added',
+                style: GoogleFonts.poppins(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.darkMaroon,
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Text(
+                'Add a delivery address to continue checkout',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  color: AppColors.subText,
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              GestureDetector(
+                onTap: () async {
+
+                  final newAddr =
+                      await showModalBottomSheet<_Address>(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => const _AddAddressSheet(),
+                  );
+
+                  if (newAddr != null) {
+                    setState(() {
+                      _addresses.add(newAddr);
+                      _selectedAddressIndex = 0;
+                    });
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: AppColors.brandGradient,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    'Add Address',
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        )
+      : ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          children: [
                 ..._addresses.asMap().entries.map((entry) {
                   final i = entry.key;
                   final addr = entry.value;

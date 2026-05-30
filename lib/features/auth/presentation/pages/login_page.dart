@@ -35,6 +35,8 @@ class _LoginPageState extends State<LoginPage>
   final _otpC = TextEditingController();
   bool _otpSent = false;
 
+  // bool _isResending = false;
+
   bool _submitting = false;
 
   @override
@@ -81,7 +83,10 @@ class _LoginPageState extends State<LoginPage>
 
   Future<void> _sendOtp() async {
     if (!_phoneFormKey.currentState!.validate()) return;
-    setState(() => _submitting = true);
+    if(_submitting) return;
+    setState(() {
+      _submitting = true;
+    });
 
     final error = await context.read<AuthCubit>().sendOtp(
       phone: _phoneC.text.trim(),
@@ -104,6 +109,10 @@ class _LoginPageState extends State<LoginPage>
   }
 
   Future<void> _onPhoneLogin() async {
+
+    FocusScope.of(context).unfocus();
+
+
     if (!_phoneFormKey.currentState!.validate()) return;
     setState(() => _submitting = true);
 
@@ -459,7 +468,7 @@ class _LoginPageState extends State<LoginPage>
               ),
               validator: (v) {
                 if (v == null || v.trim().isEmpty) return 'OTP is required';
-                if (v.trim().length < 6) return 'Enter 6-digit OTP';
+                if (v.trim().length != 6) return 'Enter 6-digit OTP';
                 return null;
               },
             ),

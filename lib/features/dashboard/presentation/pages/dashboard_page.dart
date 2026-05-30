@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../auth/auth_gate.dart';
 import '../../../cart/presentation/bloc/cart_cubit.dart';
 import '../../../shop/data/models/product_model.dart';
 import 'book_appointment_page.dart';
@@ -22,72 +23,21 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage>
     with TickerProviderStateMixin {
-  // ── Hero entrance ──
-  late final AnimationController _heroCtrl;
-  late final Animation<double> _heroFade;
-  late final Animation<Offset> _heroSlide;
-  late final Animation<double> _heroBadgeFade;
-  late final Animation<Offset> _heroBadgeSlide;
-
-  // ── Sections stagger ──
-  late final AnimationController _sectionsCtrl;
-  late final List<Animation<double>> _sectionFades;
-  late final List<Animation<Offset>> _sectionSlides;
-
-  // ── Floating orb pulse ──
+  late final AnimationController _entryCtrl;
   late final AnimationController _pulseCtrl;
+  late final Animation<double> _fade;
   late final Animation<double> _pulse;
 
-  static const int _sectionCount = 6;
+  static const _aiScore = 87;
 
   @override
   void initState() {
     super.initState();
-
-    _heroCtrl = AnimationController(
+    _entryCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
     );
-    _heroFade = CurvedAnimation(parent: _heroCtrl, curve: Curves.easeOut);
-    _heroSlide = Tween<Offset>(
-      begin: const Offset(0, 0.18),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _heroCtrl, curve: Curves.easeOutCubic));
-    _heroBadgeFade = CurvedAnimation(
-      parent: _heroCtrl,
-      curve: const Interval(0.5, 1.0, curve: Curves.easeOut),
-    );
-    _heroBadgeSlide = Tween<Offset>(
-      begin: const Offset(0.3, 0),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _heroCtrl,
-      curve: const Interval(0.5, 1.0, curve: Curves.easeOutCubic),
-    ));
-
-    _sectionsCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-    _sectionFades = List.generate(_sectionCount, (i) {
-      final start = (i * 0.12).clamp(0.0, 0.85);
-      final end = (start + 0.25).clamp(0.0, 1.0);
-      return CurvedAnimation(
-        parent: _sectionsCtrl,
-        curve: Interval(start, end, curve: Curves.easeOut),
-      );
-    });
-    _sectionSlides = List.generate(_sectionCount, (i) {
-      final start = (i * 0.12).clamp(0.0, 0.85);
-      final end = (start + 0.3).clamp(0.0, 1.0);
-      return Tween<Offset>(
-        begin: const Offset(0, 0.14),
-        end: Offset.zero,
-      ).animate(CurvedAnimation(
-        parent: _sectionsCtrl,
-        curve: Interval(start, end, curve: Curves.easeOutCubic),
-      ));
-    });
+    _fade = CurvedAnimation(parent: _entryCtrl, curve: Curves.easeOut);
 
     _pulseCtrl = AnimationController(
       vsync: this,
@@ -97,467 +47,103 @@ class _DashboardPageState extends State<DashboardPage>
       CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
     );
 
-    _heroCtrl.forward();
-    Future.delayed(const Duration(milliseconds: 400), () {
-      if (mounted) _sectionsCtrl.forward();
-    });
+    _entryCtrl.forward();
   }
 
   @override
   void dispose() {
-    _heroCtrl.dispose();
-    _sectionsCtrl.dispose();
+    _entryCtrl.dispose();
     _pulseCtrl.dispose();
     super.dispose();
-  }
-
-  Widget _section(int index, Widget child) {
-    return FadeTransition(
-      opacity: _sectionFades[index],
-      child: SlideTransition(position: _sectionSlides[index], child: child),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          // ── Animated hero ──
-          SliverToBoxAdapter(
-            child: _AnimatedHero(
-              heroFade: _heroFade,
-              heroSlide: _heroSlide,
-              badgeFade: _heroBadgeFade,
-              badgeSlide: _heroBadgeSlide,
-              pulse: _pulse,
-              onBookAppointment: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const BookAppointmentPage()),
-              ),
-              onShop: widget.onNavigateToShop,
+      body: FadeTransition(
+        opacity: _fade,
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            // ── Hero greeting ──
+            SliverToBoxAdapter(
+              child: _HeroSection(pulse: _pulse),
             ),
-          ),
 
-          // ── Search bar ──
-          SliverToBoxAdapter(
-            child: _section(
-              0,
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-                child: _SearchBar(onTap: widget.onNavigateToShop),
+            // ── AI Skin Score ──
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                child: _AISkinScoreCard(score: _aiScore, pulse: _pulse),
               ),
             ),
-          ),
 
-          // ── Stats strip ──
-          SliverToBoxAdapter(
-            child: _section(
-              1,
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 22, 20, 0),
-                child: _StatsStrip(),
+            // ── AI Insights ──
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 20),
+                child: _AIInsightsRow(),
               ),
             ),
-          ),
 
-          // ── Services showcase ──
-          SliverToBoxAdapter(
-            child: _section(
-              2,
-              Padding(
-                padding: const EdgeInsets.only(top: 30),
-                child: _ServicesShowcase(
-                  onViewAll: () => Navigator.of(context).push(
+            // ── Quick Actions ──
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                child: _QuickActions(
+                  onBook: () async {
+                    final ok = await ensureAuthenticated(context);
+                    if (!ok || !context.mounted) return;
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const BookAppointmentPage(),
+                      ),
+                    );
+                  },
+                  onShop: widget.onNavigateToShop,
+                  onServices: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const ServicesPage()),
                   ),
-                  onBook: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const BookAppointmentPage()),
-                  ),
                 ),
               ),
             ),
-          ),
 
-          // ── Featured products ──
-          SliverToBoxAdapter(
-            child: _section(
-              3,
-              Padding(
-                padding: const EdgeInsets.only(top: 30),
-                child: _FeaturedProductsSection(
-                  onViewAll: widget.onNavigateToShop,
-                ),
-              ),
-            ),
-          ),
-
-          // ── Skin concerns ──
-          SliverToBoxAdapter(
-            child: _section(
-              4,
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 30, 20, 0),
-                child: _SkinConcernsSection(),
-              ),
-            ),
-          ),
-
-          // ── Before / After + CTA ──
-          SliverToBoxAdapter(
-            child: _section(
-              5,
-              Padding(
-                padding: const EdgeInsets.only(top: 30),
-                child: _BeforeAfterSection(
-                  onBook: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const BookAppointmentPage()),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          const SliverToBoxAdapter(child: SizedBox(height: 64)),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Animated Hero ────────────────────────────────────────────────────────────
-
-class _AnimatedHero extends StatelessWidget {
-  const _AnimatedHero({
-    required this.heroFade,
-    required this.heroSlide,
-    required this.badgeFade,
-    required this.badgeSlide,
-    required this.pulse,
-    required this.onBookAppointment,
-    required this.onShop,
-  });
-
-  final Animation<double> heroFade;
-  final Animation<Offset> heroSlide;
-  final Animation<double> badgeFade;
-  final Animation<Offset> badgeSlide;
-  final Animation<double> pulse;
-  final VoidCallback onBookAppointment;
-  final VoidCallback? onShop;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 420,
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: AppColors.brandGradient,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
-      ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // ── Decorative orbs ──
-          AnimatedBuilder(
-            animation: pulse,
-            builder: (_, child) => Positioned(
-              top: -30 + pulse.value * 8,
-              right: -50 + pulse.value * 6,
-              child: Opacity(
-                opacity: 0.12 + pulse.value * 0.06,
-                child: Container(
-                  width: 220,
-                  height: 220,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          AnimatedBuilder(
-            animation: pulse,
-            builder: (_, child) => Positioned(
-              bottom: 40 - pulse.value * 6,
-              right: 20 + pulse.value * 4,
-              child: Opacity(
-                opacity: 0.07 + pulse.value * 0.04,
-                child: Container(
-                  width: 140,
-                  height: 140,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          AnimatedBuilder(
-            animation: pulse,
-            builder: (_, child) => Positioned(
-              bottom: 60,
-              left: -30 + pulse.value * 5,
-              child: Opacity(
-                opacity: 0.06 + pulse.value * 0.04,
-                child: Container(
-                  width: 100,
-                  height: 100,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // ── Sparkle dots ──
-          ..._buildSparkles(),
-
-          // ── Safe area + content ──
-          Positioned.fill(
-            child: SafeArea(
+            // ── Recommended Products ──
+            SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Top bar: logo + loyalty badge
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        FadeTransition(
-                          opacity: heroFade,
-                          child: Image.asset(
-                            'assets/images/youvai_logo.png',
-                            height: 30,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                        SlideTransition(
-                          position: badgeSlide,
-                          child: FadeTransition(
-                            opacity: badgeFade,
-                            child: _GlassBadge(
-                              icon: Icons.star_rounded,
-                              iconColor: const Color(0xFFFFD700),
-                              text: '1,240 pts',
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                padding: const EdgeInsets.only(top: 28),
+                child: _RecommendedSection(onViewAll: widget.onNavigateToShop),
+              ),
+            ),
 
-                    const SizedBox(height: 28),
+            // ── Real Results ──
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
+                child: _RealResultsCard(),
+              ),
+            ),
 
-                    // Main headline
-                    SlideTransition(
-                      position: heroSlide,
-                      child: FadeTransition(
-                        opacity: heroFade,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _HeroTag(label: 'AESTHETIC CLINIC & SPA'),
-                            const SizedBox(height: 12),
-                            RichText(
-                              text: TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: 'Radiant Skin,\n',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 36,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                      height: 1.1,
-                                      letterSpacing: -1,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: 'Redefined',
-                                    style: GoogleFonts.playfairDisplay(
-                                      fontSize: 36,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.lightMauve,
-                                      fontStyle: FontStyle.italic,
-                                      height: 1.15,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'Dermatologist-backed treatments &\nclinically tested skincare products.',
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: Colors.white.withValues(alpha: 0.78),
-                                height: 1.5,
-                              ),
-                            ),
-                          ],
-                        ),
+            // ── Appointment CTA ──
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                child: _AppointmentBanner(
+                  onBook: () async {
+                    final ok = await ensureAuthenticated(context);
+                    if (!ok || !context.mounted) return;
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const BookAppointmentPage(),
                       ),
-                    ),
-
-                    const SizedBox(height: 26),
-
-                    // CTA buttons
-                    FadeTransition(
-                      opacity: badgeFade,
-                      child: Row(
-                        children: [
-                          _HeroButton(
-                            label: 'Book Now',
-                            icon: Icons.calendar_today_rounded,
-                            filled: true,
-                            onTap: onBookAppointment,
-                          ),
-                          const SizedBox(width: 12),
-                          _HeroButton(
-                            label: 'Shop Products',
-                            icon: Icons.storefront_outlined,
-                            filled: false,
-                            onTap: onShop ?? () {},
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    );
+                  },
                 ),
               ),
             ),
-          ),
 
-          // ── Bottom wave ──
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: ClipPath(
-              clipper: _WaveClipper(),
-              child: Container(height: 48, color: AppColors.background),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildSparkles() {
-    final positions = [
-      (0.82, 0.22),
-      (0.12, 0.45),
-      (0.67, 0.58),
-      (0.28, 0.18),
-      (0.9, 0.6),
-    ];
-    return positions.asMap().entries.map((e) {
-      final i = e.key;
-      final (xFrac, yFrac) = e.value;
-      return AnimatedBuilder(
-        animation: pulse,
-        builder: (_, child) {
-          final phase = (pulse.value + i * 0.2) % 1.0;
-          return Positioned(
-            left: xFrac * 380,
-            top: yFrac * 400,
-            child: Opacity(
-              opacity: (math.sin(phase * math.pi) * 0.5).clamp(0.0, 0.5),
-              child: const Icon(
-                Icons.star_rounded,
-                size: 8,
-                color: Colors.white,
-              ),
-            ),
-          );
-        },
-      );
-    }).toList();
-  }
-}
-
-class _HeroTag extends StatelessWidget {
-  const _HeroTag({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-      ),
-      child: Text(
-        label,
-        style: GoogleFonts.poppins(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-          letterSpacing: 1.5,
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroButton extends StatelessWidget {
-  const _HeroButton({
-    required this.label,
-    required this.icon,
-    required this.filled,
-    required this.onTap,
-  });
-  final String label;
-  final IconData icon;
-  final bool filled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-        decoration: BoxDecoration(
-          color: filled ? Colors.white : Colors.white.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(16),
-          border: filled
-              ? null
-              : Border.all(color: Colors.white.withValues(alpha: 0.4)),
-          boxShadow: filled
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.15),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: filled ? AppColors.deepBrick : Colors.white,
-            ),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: filled ? AppColors.deepBrick : Colors.white,
-              ),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 80)),
           ],
         ),
       ),
@@ -565,8 +151,141 @@ class _HeroButton extends StatelessWidget {
   }
 }
 
-class _GlassBadge extends StatelessWidget {
-  const _GlassBadge({
+// ─── Hero Section ─────────────────────────────────────────────────────────────
+
+class _HeroSection extends StatelessWidget {
+  const _HeroSection({required this.pulse});
+  final Animation<double> pulse;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: AppColors.heroBgGradient,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+      ),
+      child: Stack(
+        children: [
+          // Subtle decorative circles
+          AnimatedBuilder(
+            animation: pulse,
+            builder: (_, _) => Positioned(
+              top: -40 + pulse.value * 6,
+              right: -60,
+              child: Opacity(
+                opacity: 0.06 + pulse.value * 0.03,
+                child: Container(
+                  width: 200,
+                  height: 200,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.aiGold,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          AnimatedBuilder(
+            animation: pulse,
+            builder: (_, _) => Positioned(
+              bottom: 20,
+              left: -30,
+              child: Opacity(
+                opacity: 0.05 + pulse.value * 0.02,
+                child: Container(
+                  width: 120,
+                  height: 120,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Top bar
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Image.asset(
+                        'assets/images/youvai_logo.png',
+                        height: 28,
+                        fit: BoxFit.contain,
+                      ),
+                      _GlassPill(
+                        icon: Icons.star_rounded,
+                        iconColor: AppColors.aiGold,
+                        text: '1,240 pts',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 28),
+
+                  // Greeting
+                  Text(
+                    'Good Morning',
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      color: Colors.white.withValues(alpha: 0.65),
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  RichText(
+                    text: TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'Radiant Skin,\n',
+                          style: GoogleFonts.poppins(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            height: 1.1,
+                            letterSpacing: -1.0,
+                          ),
+                        ),
+                        TextSpan(
+                          text: 'Powered by AI',
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.aiGold,
+                            fontStyle: FontStyle.italic,
+                            height: 1.2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Dermatologist-backed treatments &\nAI-driven personalised skincare.',
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      color: Colors.white.withValues(alpha: 0.65),
+                      height: 1.55,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GlassPill extends StatelessWidget {
+  const _GlassPill({
     required this.icon,
     required this.iconColor,
     required this.text,
@@ -580,9 +299,9 @@ class _GlassBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
+        color: Colors.white.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -603,91 +322,187 @@ class _GlassBadge extends StatelessWidget {
   }
 }
 
-class _WaveClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final p = Path()
-      ..lineTo(0, size.height * 0.3)
-      ..quadraticBezierTo(
-        size.width * 0.25, size.height * 0.7,
-        size.width * 0.5, size.height * 0.5,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.75, size.height * 0.3,
-        size.width, size.height * 0.6,
-      )
-      ..lineTo(size.width, 0)
-      ..close();
-    return p;
-  }
+// ─── AI Skin Score Card ───────────────────────────────────────────────────────
 
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> old) => false;
-}
+class _AISkinScoreCard extends StatelessWidget {
+  const _AISkinScoreCard({required this.score, required this.pulse});
+  final int score;
+  final Animation<double> pulse;
 
-// ─── Search Bar ───────────────────────────────────────────────────────────────
-
-class _SearchBar extends StatelessWidget {
-  const _SearchBar({required this.onTap});
-  final VoidCallback? onTap;
+  static const _metrics = [
+    _MetricItem('Hydration',   0.78, Color(0xFF4A90D9)),
+    _MetricItem('Glow',        0.82, AppColors.aiGold),
+    _MetricItem('Symmetry',    0.91, AppColors.success),
+    _MetricItem('Aging Score', 0.73, Color(0xFF9B7FD4)),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AbsorbPointer(
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.deepBrick.withValues(alpha: 0.08),
-                blurRadius: 20,
-                offset: const Offset(0, 5),
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.10),
+            blurRadius: 30,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // Header row
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  gradient: AppColors.goldGradient,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.auto_awesome, size: 12, color: Colors.white),
+                    const SizedBox(width: 5),
+                    Text(
+                      'AI ANALYSIS',
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              Row(
+                children: [
+                  Icon(Icons.trending_up_rounded,
+                      size: 14, color: AppColors.success),
+                  const SizedBox(width: 4),
+                  Text(
+                    '+2 this week',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.success,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          child: Row(
+
+          const SizedBox(height: 24),
+
+          // Score + metrics row
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              // Circular arc gauge
+              _SkinScoreArc(score: score, pulse: pulse),
+              const SizedBox(width: 24),
+              // Metric bars
               Expanded(
-                child: TextField(
-                  decoration: InputDecoration(
-                    hintText: 'Search treatments, products…',
-                    hintStyle: GoogleFonts.poppins(
-                      color: AppColors.subText.withValues(alpha: 0.55),
-                      fontSize: 13.5,
-                    ),
-                    prefixIcon: Padding(
-                      padding: const EdgeInsets.only(left: 16, right: 10),
-                      child: Icon(
-                        Icons.search_rounded,
-                        color: AppColors.mediumRose,
-                        size: 22,
-                      ),
-                    ),
-                    prefixIconConstraints: const BoxConstraints(minWidth: 0),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                ),
-              ),
-              Container(
-                margin: const EdgeInsets.all(6),
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.tune_rounded,
-                  color: Colors.white,
-                  size: 20,
+                child: Column(
+                  children: _metrics
+                      .map((m) => Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _MetricRow(item: m),
+                          ))
+                      .toList(),
                 ),
               ),
             ],
+          ),
+
+          const SizedBox(height: 20),
+
+          // CTA
+          GestureDetector(
+            onTap: () {},
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                gradient: AppColors.brandGradient,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.28),
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.biotech_outlined,
+                      color: Colors.white, size: 18),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Analyze My Skin Now',
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SkinScoreArc extends StatelessWidget {
+  const _SkinScoreArc({required this.score, required this.pulse});
+  final int score;
+  final Animation<double> pulse;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: pulse,
+      builder: (_, _) => SizedBox(
+        width: 118,
+        height: 118,
+        child: CustomPaint(
+          painter: _ArcPainter(score: score, glowIntensity: pulse.value),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '$score',
+                  style: GoogleFonts.poppins(
+                    fontSize: 36,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                    height: 1.0,
+                    letterSpacing: -1,
+                  ),
+                ),
+                Text(
+                  'SCORE',
+                  style: GoogleFonts.poppins(
+                    fontSize: 8,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.subText,
+                    letterSpacing: 2.0,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -695,150 +510,148 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
-// ─── Stats Strip ─────────────────────────────────────────────────────────────
+class _ArcPainter extends CustomPainter {
+  const _ArcPainter({required this.score, required this.glowIntensity});
+  final int score;
+  final double glowIntensity;
 
-class _StatsStrip extends StatelessWidget {
-  const _StatsStrip();
+  static const _startAngle = math.pi * 0.65;
+  static const _totalSweep = math.pi * 1.7;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width * 0.46;
+    const strokeWidth = 9.0;
+
+    // Track
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      _startAngle,
+      _totalSweep,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round
+        ..color = AppColors.border,
+    );
+
+    final scoreRect = Rect.fromCircle(center: center, radius: radius);
+    final sweepAngle = (score / 100) * _totalSweep;
+
+    // Glow halo
+    if (glowIntensity > 0) {
+      canvas.drawArc(
+        scoreRect,
+        _startAngle,
+        sweepAngle,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth + 5
+          ..strokeCap = StrokeCap.round
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 5 * glowIntensity)
+          ..color = AppColors.aiGold.withValues(alpha: 0.35 * glowIntensity),
+      );
+    }
+
+    // Score arc — gold to espresso gradient
+    canvas.drawArc(
+      scoreRect,
+      _startAngle,
+      sweepAngle,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round
+        ..shader = const LinearGradient(
+          colors: [Color(0xFFE8CB8A), Color(0xFF6A4E42)],
+        ).createShader(scoreRect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ArcPainter old) =>
+      old.score != score || old.glowIntensity != glowIntensity;
+}
+
+class _MetricRow extends StatelessWidget {
+  const _MetricRow({required this.item});
+  final _MetricItem item;
 
   @override
   Widget build(BuildContext context) {
-    const stats = [
-      ('5,000+', 'Patients'),
-      ('15+', 'Treatments'),
-      ('98%', 'Satisfaction'),
-      ('8+', 'Years'),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.deepBrick.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: stats.asMap().entries.map((e) {
-          final i = e.key;
-          final (value, label) = e.value;
-          return Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    children: [
-                      ShaderMask(
-                        shaderCallback: (bounds) =>
-                            AppColors.brandGradient.createShader(bounds),
-                        child: Text(
-                          value,
-                          style: GoogleFonts.poppins(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        label,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          color: AppColors.subText,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (i < stats.length - 1)
-                  Container(
-                    width: 1,
-                    height: 32,
-                    color: AppColors.border,
-                  ),
-              ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              item.label,
+              style: GoogleFonts.poppins(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: AppColors.subText,
+              ),
             ),
-          );
-        }).toList(),
-      ),
+            const Spacer(),
+            Text(
+              '${(item.value * 100).round()}%',
+              style: GoogleFonts.poppins(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: item.value,
+            minHeight: 5,
+            backgroundColor: AppColors.border,
+            valueColor: AlwaysStoppedAnimation<Color>(item.color),
+          ),
+        ),
+      ],
     );
   }
 }
 
-// ─── Services Showcase ────────────────────────────────────────────────────────
+class _MetricItem {
+  const _MetricItem(this.label, this.value, this.color);
+  final String label;
+  final double value;
+  final Color color;
+}
 
-class _ServicesShowcase extends StatelessWidget {
-  const _ServicesShowcase({required this.onViewAll, required this.onBook});
-  final VoidCallback onViewAll;
-  final VoidCallback onBook;
+// ─── AI Insights Row ──────────────────────────────────────────────────────────
 
-  static const _services = [
-    _ServiceData(
-      title: 'Skin\nTreatments',
-      subtitle: '8 services',
-      icon: Icons.face_retouching_natural,
-      gradient: [Color(0xFF663635), Color(0xFF4A2524)],
-      tag: 'Popular',
-    ),
-    _ServiceData(
-      title: 'Anti-\nAgeing',
-      subtitle: '5 services',
-      icon: Icons.auto_awesome,
-      gradient: [Color(0xFFC89FA1), Color(0xFF8C5355)],
-      tag: 'Trending',
-    ),
-    _ServiceData(
-      title: 'Hair\nRestoration',
-      subtitle: '4 services',
-      icon: Icons.content_cut_rounded,
-      gradient: [Color(0xFF8C5355), Color(0xFF663635)],
-      tag: null,
-    ),
-    _ServiceData(
-      title: 'Body\nContouring',
-      subtitle: '3 services',
-      icon: Icons.fitness_center_outlined,
-      gradient: [Color(0xFF4A2524), Color(0xFF8C5355)],
-      tag: 'New',
-    ),
-  ];
-
-  static const _popularTreatments = [
-    _TreatmentData(
-      name: 'HydraFacial',
-      duration: '40 min',
-      price: '₹3,499',
+class _AIInsightsRow extends StatelessWidget {
+  static const _insights = [
+    _InsightData(
       icon: Icons.water_drop_outlined,
+      text: 'Hydration improved 8%',
+      color: Color(0xFF4A90D9),
     ),
-    _TreatmentData(
-      name: 'Botox',
-      duration: '20 min',
-      price: '₹8,999',
-      icon: Icons.auto_fix_high_outlined,
+    _InsightData(
+      icon: Icons.wb_sunny_outlined,
+      text: 'Glow up 12% since last scan',
+      color: AppColors.aiGold,
     ),
-    _TreatmentData(
-      name: 'Chemical Peel',
-      duration: '35 min',
-      price: '₹2,499',
-      icon: Icons.spa_outlined,
+    _InsightData(
+      icon: Icons.shield_outlined,
+      text: 'Skin barrier strengthening',
+      color: AppColors.success,
     ),
-    _TreatmentData(
-      name: 'Laser Skin',
-      duration: '45 min',
-      price: '₹5,999',
-      icon: Icons.flash_on_outlined,
-    ),
-    _TreatmentData(
-      name: 'Hair PRP',
-      duration: '45 min',
-      price: '₹4,999',
-      icon: Icons.science_outlined,
+    _InsightData(
+      icon: Icons.nights_stay_outlined,
+      text: 'Dark circles reduced 5%',
+      color: Color(0xFF9B7FD4),
     ),
   ];
 
@@ -847,69 +660,39 @@ class _ServicesShowcase extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section header
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SectionHeader(
-            title: 'Our Services',
-            subtitle: 'Expert aesthetic treatments',
-            onViewAll: onViewAll,
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Category cards
-        SizedBox(
-          height: 148,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: _services.length,
-            separatorBuilder: (_, i) => const SizedBox(width: 12),
-            itemBuilder: (_, i) => _ServiceCategoryCard(data: _services[i]),
-          ),
-        ),
-
-        const SizedBox(height: 24),
-
-        // Popular treatments list
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
           child: Row(
             children: [
               Container(
-                width: 4,
-                height: 18,
+                width: 3,
+                height: 16,
                 decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
+                  gradient: AppColors.goldGradient,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
               const SizedBox(width: 10),
               Text(
-                'Popular Treatments',
+                'Your AI Insights',
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.darkMaroon,
+                  color: AppColors.text,
+                  letterSpacing: -0.3,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-
         SizedBox(
-          height: 120,
+          height: 72,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: _popularTreatments.length,
-            separatorBuilder: (_, i) => const SizedBox(width: 10),
-            itemBuilder: (_, i) => _TreatmentCard(
-              data: _popularTreatments[i],
-              onBook: onBook,
-            ),
+            itemCount: _insights.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (_, i) => _InsightChip(data: _insights[i]),
           ),
         ),
       ],
@@ -917,214 +700,190 @@ class _ServicesShowcase extends StatelessWidget {
   }
 }
 
-class _ServiceCategoryCard extends StatelessWidget {
-  const _ServiceCategoryCard({required this.data});
-  final _ServiceData data;
+class _InsightChip extends StatelessWidget {
+  const _InsightChip({required this.data});
+  final _InsightData data;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 130,
+      width: 180,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: data.gradient,
-        ),
-        borderRadius: BorderRadius.circular(22),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: data.color.withValues(alpha: 0.2)),
         boxShadow: [
           BoxShadow(
-            color: data.gradient.last.withValues(alpha: 0.4),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+            color: data.color.withValues(alpha: 0.07),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Stack(
+      child: Row(
         children: [
-          // Background circle
-          Positioned(
-            top: -20,
-            right: -20,
-            child: Container(
-              width: 90,
-              height: 90,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.07),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: data.color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(data.icon, size: 17, color: data.color),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              data.text,
+              style: GoogleFonts.poppins(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text,
+                height: 1.35,
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(data.icon, color: Colors.white, size: 22),
-                ),
-                const Spacer(),
-                Text(
-                  data.title,
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  data.subtitle,
-                  style: GoogleFonts.poppins(
-                    fontSize: 11,
-                    color: Colors.white.withValues(alpha: 0.75),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (data.tag != null)
-            Positioned(
-              top: 10,
-              right: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 7,
-                  vertical: 3,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.22),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  data.tag!,
-                  style: GoogleFonts.poppins(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
   }
 }
 
-class _TreatmentCard extends StatelessWidget {
-  const _TreatmentCard({required this.data, required this.onBook});
-  final _TreatmentData data;
+class _InsightData {
+  const _InsightData({
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
+  final IconData icon;
+  final String text;
+  final Color color;
+}
+
+// ─── Quick Actions ────────────────────────────────────────────────────────────
+
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({
+    required this.onBook,
+    required this.onShop,
+    required this.onServices,
+  });
   final VoidCallback onBook;
+  final VoidCallback? onShop;
+  final VoidCallback onServices;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onBook,
-      child: Container(
-        width: 148,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.deepBrick.withValues(alpha: 0.07),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Quick Actions',
+          style: GoogleFonts.poppins(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.text,
+            letterSpacing: -0.3,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            _ActionTile(
+              icon: Icons.biotech_outlined,
+              label: 'Analyze\nSkin',
+              gradient: AppColors.goldGradient,
+              onTap: () {},
+            ),
+            const SizedBox(width: 12),
+            _ActionTile(
+              icon: Icons.calendar_today_rounded,
+              label: 'Book\nAppointment',
+              gradient: AppColors.brandGradient,
+              onTap: onBook,
+            ),
+            const SizedBox(width: 12),
+            _ActionTile(
+              icon: Icons.storefront_outlined,
+              label: 'Shop\nProducts',
+              gradient: const LinearGradient(
+                colors: [Color(0xFF5A8A6A), Color(0xFF3A7D44)],
+              ),
+              onTap: onShop ?? () {},
+            ),
+            const SizedBox(width: 12),
+            _ActionTile(
+              icon: Icons.auto_graph_rounded,
+              label: 'View\nProgress',
+              gradient: const LinearGradient(
+                colors: [Color(0xFF7B6ED4), Color(0xFF5B4AB0)],
+              ),
+              onTap: onServices,
             ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    gradient: AppColors.brandGradient,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(data.icon, color: Colors.white, size: 17),
-                ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.mauveLight,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    data.duration,
-                    style: GoogleFonts.poppins(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.deepBrick,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const Spacer(),
-            Text(
-              data.name,
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.darkMaroon,
+      ],
+    );
+  }
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.icon,
+    required this.label,
+    required this.gradient,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final LinearGradient gradient;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            gradient: gradient,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: gradient.colors.last.withValues(alpha: 0.28),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
               ),
-            ),
-            const SizedBox(height: 2),
-            Row(
-              children: [
-                Text(
-                  data.price,
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.deepBrick,
-                  ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: Colors.white, size: 22),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  height: 1.25,
                 ),
-                const Spacer(),
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    gradient: AppColors.brandGradient,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 12,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-// ─── Featured Products ────────────────────────────────────────────────────────
+// ─── Recommended Products ─────────────────────────────────────────────────────
 
-class _FeaturedProductsSection extends StatelessWidget {
-  const _FeaturedProductsSection({this.onViewAll});
+class _RecommendedSection extends StatelessWidget {
+  const _RecommendedSection({this.onViewAll});
   final VoidCallback? onViewAll;
 
   static const _products = [
@@ -1135,6 +894,7 @@ class _FeaturedProductsSection extends StatelessWidget {
       price: '₹699',
       numericPrice: 699,
       tag: 'Best Seller',
+      matchScore: 96,
     ),
     _ProductData(
       id: 1002,
@@ -1142,7 +902,8 @@ class _FeaturedProductsSection extends StatelessWidget {
       concern: 'Acne-prone skin',
       price: '₹1,199',
       numericPrice: 1199,
-      tag: 'Trending',
+      tag: 'AI Pick',
+      matchScore: 94,
     ),
     _ProductData(
       id: 1003,
@@ -1151,6 +912,7 @@ class _FeaturedProductsSection extends StatelessWidget {
       price: '₹899',
       numericPrice: 899,
       tag: null,
+      matchScore: 88,
     ),
     _ProductData(
       id: 1004,
@@ -1159,30 +921,30 @@ class _FeaturedProductsSection extends StatelessWidget {
       price: '₹1,499',
       numericPrice: 1499,
       tag: 'New',
+      matchScore: 91,
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: _SectionHeader(
-            title: 'Shop Products',
-            subtitle: 'Clinically backed skincare',
+            title: 'Recommended For You',
+            subtitle: 'Curated by AI based on your skin profile',
             onViewAll: onViewAll,
           ),
         ),
         const SizedBox(height: 16),
         SizedBox(
-          height: 230,
+          height: 242,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: _products.length,
-            separatorBuilder: (_, i) => const SizedBox(width: 14),
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
             itemBuilder: (_, i) => _ProductCard(product: _products[i]),
           ),
         ),
@@ -1196,26 +958,26 @@ class _ProductCard extends StatelessWidget {
   final _ProductData product;
 
   ProductModel get _cartProduct => ProductModel(
-    id: product.id,
-    title: product.name.replaceAll('\n', ' '),
-    description: product.concern,
-    category: 'Skincare',
-    image: 'assets/images/youvai_logo.png',
-    price: product.numericPrice,
-  );
+        id: product.id,
+        title: product.name.replaceAll('\n', ' '),
+        description: product.concern,
+        category: 'Skincare',
+        image: 'assets/images/youvai_logo.png',
+        price: product.numericPrice,
+      );
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 164,
+      width: 160,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: AppColors.deepBrick.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 5),
+            color: AppColors.primary.withValues(alpha: 0.07),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -1224,26 +986,19 @@ class _ProductCard extends StatelessWidget {
         children: [
           // Image area
           Container(
-            height: 108,
-            decoration: const BoxDecoration(
-              gradient: AppColors.brandGradient,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+            height: 112,
+            decoration: BoxDecoration(
+              color: AppColors.surfaceTint,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(22)),
             ),
             child: Stack(
               children: [
-                Center(
-                  child: Container(
-                    width: 62,
-                    height: 62,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.spa_outlined,
-                      size: 30,
-                      color: Colors.white,
-                    ),
+                const Center(
+                  child: Icon(
+                    Icons.spa_outlined,
+                    size: 38,
+                    color: AppColors.aiGold,
                   ),
                 ),
                 if (product.tag != null)
@@ -1252,11 +1007,11 @@ class _ProductCard extends StatelessWidget {
                     left: 10,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.22),
+                        gradient: product.tag == 'AI Pick'
+                            ? AppColors.goldGradient
+                            : AppColors.brandGradient,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -1270,11 +1025,36 @@ class _ProductCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                // AI match score badge
+                Positioned(
+                  bottom: 8,
+                  right: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          blurRadius: 6,
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      '${product.matchScore}% match',
+                      style: GoogleFonts.poppins(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-
-          // Details
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -1289,7 +1069,7 @@ class _ProductCard extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       color: AppColors.text,
                       fontSize: 12.5,
-                      height: 1.25,
+                      height: 1.3,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -1310,25 +1090,26 @@ class _ProductCard extends StatelessWidget {
                         style: GoogleFonts.poppins(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.deepBrick,
+                          color: AppColors.primary,
                         ),
                       ),
                       const Spacer(),
                       BlocBuilder<CartCubit, CartState>(
                         builder: (context, cartState) {
-                          final match = cartState.items.where(
-                            (it) => it.product.id == product.id,
-                          );
-                          final qty = match.isNotEmpty ? match.first.quantity : 0;
+                          final match = cartState.items
+                              .where((it) => it.product.id == product.id);
+                          final qty =
+                              match.isNotEmpty ? match.first.quantity : 0;
 
                           if (qty > 0) {
-                            return _MiniQtyStepper(
+                            return _MiniStepper(
                               qty: qty,
                               onDec: () => context
                                   .read<CartCubit>()
                                   .updateQuantity(product.id, qty - 1),
-                              onInc: () =>
-                                  context.read<CartCubit>().addProduct(_cartProduct),
+                              onInc: () => context
+                                  .read<CartCubit>()
+                                  .addProduct(_cartProduct),
                             );
                           }
 
@@ -1337,26 +1118,23 @@ class _ProductCard extends StatelessWidget {
                               context.read<CartCubit>().addProduct(_cartProduct);
                               ScaffoldMessenger.of(context)
                                 ..hideCurrentSnackBar()
-                                ..showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      '${product.name.replaceAll('\n', ' ')} added',
-                                    ),
-                                    duration: const Duration(seconds: 1),
+                                ..showSnackBar(SnackBar(
+                                  content: Text(
+                                    '${product.name.replaceAll('\n', ' ')} added',
                                   ),
-                                );
+                                  duration: const Duration(seconds: 1),
+                                ));
                             },
                             child: Container(
-                              width: 32,
-                              height: 32,
+                              width: 30,
+                              height: 30,
                               decoration: BoxDecoration(
                                 gradient: AppColors.brandGradient,
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(9),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: AppColors.deepBrick.withValues(
-                                      alpha: 0.25,
-                                    ),
+                                    color: AppColors.primary
+                                        .withValues(alpha: 0.25),
                                     blurRadius: 6,
                                     offset: const Offset(0, 2),
                                   ),
@@ -1364,7 +1142,7 @@ class _ProductCard extends StatelessWidget {
                               ),
                               child: const Icon(
                                 Icons.add_rounded,
-                                size: 18,
+                                size: 17,
                                 color: Colors.white,
                               ),
                             ),
@@ -1383,12 +1161,9 @@ class _ProductCard extends StatelessWidget {
   }
 }
 
-class _MiniQtyStepper extends StatelessWidget {
-  const _MiniQtyStepper({
-    required this.qty,
-    required this.onDec,
-    required this.onInc,
-  });
+class _MiniStepper extends StatelessWidget {
+  const _MiniStepper(
+      {required this.qty, required this.onDec, required this.onInc});
   final int qty;
   final VoidCallback onDec;
   final VoidCallback onInc;
@@ -1396,41 +1171,41 @@ class _MiniQtyStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 30,
+      height: 28,
       decoration: BoxDecoration(
-        color: AppColors.mauveLight,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: AppColors.deepBrick.withValues(alpha: 0.25)),
+        color: AppColors.surfaceTint,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _Btn(
+          _SBtn(
             icon: qty == 1
                 ? Icons.delete_outline_rounded
                 : Icons.remove_rounded,
             onTap: onDec,
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 5),
             child: Text(
               '$qty',
               style: GoogleFonts.poppins(
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: AppColors.deepBrick,
+                color: AppColors.primary,
               ),
             ),
           ),
-          _Btn(icon: Icons.add_rounded, onTap: onInc),
+          _SBtn(icon: Icons.add_rounded, onTap: onInc),
         ],
       ),
     );
   }
 }
 
-class _Btn extends StatelessWidget {
-  const _Btn({required this.icon, required this.onTap});
+class _SBtn extends StatelessWidget {
+  const _SBtn({required this.icon, required this.onTap});
   final IconData icon;
   final VoidCallback onTap;
 
@@ -1440,131 +1215,114 @@ class _Btn extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
       onTap: onTap,
       child: SizedBox(
-        width: 28,
-        height: 30,
-        child: Icon(icon, size: 14, color: AppColors.deepBrick),
+        width: 26,
+        height: 28,
+        child: Icon(icon, size: 13, color: AppColors.primary),
       ),
     );
   }
 }
 
-// ─── Skin Concerns ────────────────────────────────────────────────────────────
+// ─── Real Results Card ────────────────────────────────────────────────────────
 
-class _SkinConcernsSection extends StatelessWidget {
-  const _SkinConcernsSection();
-
-  static const _concerns = [
-    (Icons.face_retouching_natural, 'Acne'),
-    (Icons.tonality, 'Pigmentation'),
-    (Icons.grain, 'Open Pores'),
-    (Icons.content_cut_rounded, 'Hair Fall'),
-    (Icons.wb_sunny_outlined, 'Dull Skin'),
-    (Icons.auto_awesome, 'Aging'),
-    (Icons.water_drop_outlined, 'Dehydration'),
-    (Icons.healing_outlined, 'Scars'),
-  ];
-
+class _RealResultsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.mauveLight,
-            AppColors.mauveLight.withValues(alpha: 0.35),
-          ],
-        ),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: AppColors.mediumRose.withValues(alpha: 0.3),
-        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.07),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
-                  borderRadius: BorderRadius.circular(10),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 3,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    gradient: AppColors.brandGradient,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-                child: const Icon(
-                  Icons.manage_search_rounded,
-                  color: Colors.white,
-                  size: 18,
+                const SizedBox(width: 10),
+                Text(
+                  'Real Results',
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Shop by Skin Concern',
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceTint,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '8 weeks',
                     style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.darkMaroon,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
                     ),
                   ),
-                  Text(
-                    'Find your perfect match',
-                    style: GoogleFonts.poppins(
-                      fontSize: 11,
-                      color: AppColors.subText,
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 4),
+            child: Text(
+              'Acne Reduction Treatment',
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: AppColors.subText,
+              ),
+            ),
+          ),
+          ClipRRect(
+            borderRadius:
+                const BorderRadius.vertical(bottom: Radius.circular(24)),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _ResultPanel(
+                      tag: 'BEFORE',
+                      accentColor: AppColors.subText,
+                      bgColor: const Color(0xFFF2ECEC),
+                      desc: 'Severe breakout',
+                      imagePath: 'assets/images/Before.png',
+                    ),
+                  ),
+                  Container(width: 1, color: AppColors.border),
+                  Expanded(
+                    child: _ResultPanel(
+                      tag: 'AFTER',
+                      accentColor: AppColors.primary,
+                      bgColor: AppColors.surfaceTint,
+                      desc: 'Clear, even skin',
+                      imagePath: 'assets/images/After.png',
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _concerns.map((c) {
-              final (icon, label) = c;
-              return GestureDetector(
-                onTap: () {},
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(22),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.deepBrick.withValues(alpha: 0.06),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(icon, size: 14, color: AppColors.deepBrick),
-                      const SizedBox(width: 6),
-                      Text(
-                        label,
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.darkMaroon,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
+            ),
           ),
         ],
       ),
@@ -1572,266 +1330,25 @@ class _SkinConcernsSection extends StatelessWidget {
   }
 }
 
-// ─── Before & After + CTA ─────────────────────────────────────────────────────
-
-class _BeforeAfterSection extends StatelessWidget {
-  const _BeforeAfterSection({required this.onBook});
-  final VoidCallback onBook;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SectionHeader(
-            title: 'Real Results',
-            subtitle: 'Verified patient outcomes',
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Before/after card
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.deepBrick.withValues(alpha: 0.07),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 4,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          gradient: AppColors.brandGradient,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Acne Reduction Treatment',
-                        style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.darkMaroon,
-                        ),
-                      ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.mauveLight,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '8 weeks',
-                          style: GoogleFonts.poppins(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.deepBrick,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IntrinsicHeight(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _ResultPanel(
-                          tag: 'BEFORE',
-                          color: AppColors.subText,
-                          bg: const Color(0xFFF2ECEC),
-                          desc: 'Severe breakout',
-                          imagePath: 'assets/images/Before.png',
-                        ),
-                      ),
-                      Container(width: 1, color: AppColors.border),
-                      Expanded(
-                        child: _ResultPanel(
-                          tag: 'AFTER',
-                          color: AppColors.deepBrick,
-                          bg: AppColors.mauveLight.withValues(alpha: 0.5),
-                          desc: 'Clear, even skin',
-                          imagePath: 'assets/images/After.png',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 24),
-
-        // Book appointment CTA banner
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: GestureDetector(
-            onTap: onBook,
-            child: Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                gradient: AppColors.brandGradient,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.deepBrick.withValues(alpha: 0.35),
-                    blurRadius: 22,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned(
-                    right: -10,
-                    top: -20,
-                    child: Opacity(
-                      opacity: 0.1,
-                      child: Container(
-                        width: 110,
-                        height: 110,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Ready to Glow?',
-                              style: GoogleFonts.poppins(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Book your consultation today\nand get a personalised plan.',
-                              style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                color: Colors.white.withValues(alpha: 0.8),
-                                height: 1.45,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.12),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'Book Appointment',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.deepBrick,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  const Icon(
-                                    Icons.arrow_forward_rounded,
-                                    size: 15,
-                                    color: AppColors.deepBrick,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.25),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.calendar_month_rounded,
-                          color: Colors.white,
-                          size: 34,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _ResultPanel extends StatelessWidget {
   const _ResultPanel({
     required this.tag,
-    required this.color,
-    required this.bg,
+    required this.accentColor,
+    required this.bgColor,
     required this.desc,
     required this.imagePath,
   });
   final String tag;
-  final Color color;
-  final Color bg;
+  final Color accentColor;
+  final Color bgColor;
   final String desc;
   final String imagePath;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 170,
-      color: bg,
+      height: 160,
+      color: bgColor,
       child: Column(
         children: [
           Expanded(
@@ -1839,12 +1356,9 @@ class _ResultPanel extends StatelessWidget {
               imagePath,
               width: double.infinity,
               fit: BoxFit.cover,
-              errorBuilder: (_, e, s) => Center(
-                child: Icon(
-                  Icons.image_outlined,
-                  size: 36,
-                  color: AppColors.subText,
-                ),
+              errorBuilder: (_, _, _) => Center(
+                child: Icon(Icons.image_outlined,
+                    size: 32, color: AppColors.subText),
               ),
             ),
           ),
@@ -1854,11 +1368,9 @@ class _ResultPanel extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 3,
-                  ),
+                      horizontal: 10, vertical: 3),
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
+                    color: accentColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
@@ -1866,7 +1378,7 @@ class _ResultPanel extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w800,
-                      color: color,
+                      color: accentColor,
                       letterSpacing: 1.5,
                     ),
                   ),
@@ -1874,15 +1386,167 @@ class _ResultPanel extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   desc,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.subText,
-                  ),
+                  style: TextStyle(fontSize: 11, color: AppColors.subText),
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ─── Appointment Banner ───────────────────────────────────────────────────────
+
+class _AppointmentBanner extends StatelessWidget {
+  const _AppointmentBanner({required this.onBook});
+  final VoidCallback onBook;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onBook,
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          gradient: AppColors.heroBgGradient,
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.darkMaroon.withValues(alpha: 0.30),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              right: -8,
+              top: -20,
+              child: Opacity(
+                opacity: 0.08,
+                child: Container(
+                  width: 120,
+                  height: 120,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.aiGold,
+                  ),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.aiGold.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.aiGold.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Text(
+                          'BOOK A CONSULTATION',
+                          style: GoogleFonts.poppins(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.aiGold,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Ready to\nGlow?',
+                        style: GoogleFonts.poppins(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          height: 1.15,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Get a personalised skin plan\nfrom our dermatologists.',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: Colors.white.withValues(alpha: 0.7),
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.12),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Book Appointment',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 15,
+                              color: AppColors.primary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
+                    gradient: AppColors.goldGradient,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.aiGold.withValues(alpha: 0.4),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.calendar_month_rounded,
+                    color: Colors.white,
+                    size: 32,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1912,10 +1576,10 @@ class _SectionHeader extends StatelessWidget {
               Text(
                 title,
                 style: GoogleFonts.poppins(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.darkMaroon,
-                  letterSpacing: -0.4,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.text,
+                  letterSpacing: -0.3,
                 ),
               ),
               if (subtitle != null)
@@ -1935,15 +1599,16 @@ class _SectionHeader extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                gradient: AppColors.brandGradient,
+                color: AppColors.surfaceTint,
                 borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
               ),
               child: Text(
                 'View All',
                 style: GoogleFonts.poppins(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  color: AppColors.primary,
                 ),
               ),
             ),
@@ -1955,34 +1620,6 @@ class _SectionHeader extends StatelessWidget {
 
 // ─── Data models ──────────────────────────────────────────────────────────────
 
-class _ServiceData {
-  const _ServiceData({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.gradient,
-    this.tag,
-  });
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final List<Color> gradient;
-  final String? tag;
-}
-
-class _TreatmentData {
-  const _TreatmentData({
-    required this.name,
-    required this.duration,
-    required this.price,
-    required this.icon,
-  });
-  final String name;
-  final String duration;
-  final String price;
-  final IconData icon;
-}
-
 class _ProductData {
   const _ProductData({
     required this.id,
@@ -1990,6 +1627,7 @@ class _ProductData {
     required this.concern,
     required this.price,
     required this.numericPrice,
+    required this.matchScore,
     this.tag,
   });
   final int id;
@@ -1997,5 +1635,6 @@ class _ProductData {
   final String concern;
   final String price;
   final double numericPrice;
+  final int matchScore;
   final String? tag;
 }
