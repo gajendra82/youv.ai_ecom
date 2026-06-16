@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../cart/presentation/bloc/cart_cubit.dart';
 import '../bloc/auth_cubit.dart';
 import 'register_page.dart';
 
@@ -33,6 +34,8 @@ class _LoginPageState extends State<LoginPage>
   final _phoneC = TextEditingController();
   final _otpC = TextEditingController();
   bool _otpSent = false;
+
+  // bool _isResending = false;
 
   bool _submitting = false;
 
@@ -70,29 +73,22 @@ class _LoginPageState extends State<LoginPage>
       );
       return;
     }
+
+    // Migrate any guest cart items to the backend before continuing
+    await context.read<CartCubit>().syncGuestCartToBackend();
+
+    if (!mounted) return;
     Navigator.of(context).pop(true);
   }
 
-  void _sendOtp() {
+  Future<void> _sendOtp() async {
     if (!_phoneFormKey.currentState!.validate()) return;
-    setState(() => _otpSent = true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('OTP sent! (use 1234 for demo)')),
-    );
-  }
+    if(_submitting) return;
+    setState(() {
+      _submitting = true;
+    });
 
-  Future<void> _onPhoneLogin() async {
-    if (!_phoneFormKey.currentState!.validate()) return;
-    if (_otpC.text.trim() != '1234') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invalid OTP')),
-      );
-      return;
-    }
-
-    setState(() => _submitting = true);
-
-    final error = await context.read<AuthCubit>().loginWithPhone(
+    final error = await context.read<AuthCubit>().sendOtp(
       phone: _phoneC.text.trim(),
     );
 
@@ -105,6 +101,40 @@ class _LoginPageState extends State<LoginPage>
       );
       return;
     }
+
+    setState(() => _otpSent = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('OTP sent to your mobile number')),
+    );
+  }
+
+  Future<void> _onPhoneLogin() async {
+
+    FocusScope.of(context).unfocus();
+
+
+    if (!_phoneFormKey.currentState!.validate()) return;
+    setState(() => _submitting = true);
+
+    final error = await context.read<AuthCubit>().loginWithPhone(
+      phone: _phoneC.text.trim(),
+      otp: _otpC.text.trim(),
+    );
+
+    if (!mounted) return;
+    setState(() => _submitting = false);
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
+      return;
+    }
+
+    // Migrate any guest cart items to the backend before continuing
+    await context.read<CartCubit>().syncGuestCartToBackend();
+
+    if (!mounted) return;
     Navigator.of(context).pop(true);
   }
 
@@ -113,7 +143,9 @@ class _LoginPageState extends State<LoginPage>
       MaterialPageRoute(builder: (_) => const RegisterPage()),
     );
     if (result == true && mounted) {
-      Navigator.of(context).pop(true);
+      // Migrate any guest cart items built before registration
+      await context.read<CartCubit>().syncGuestCartToBackend();
+      if (mounted) Navigator.of(context).pop(true);
     }
   }
 
@@ -420,8 +452,8 @@ class _LoginPageState extends State<LoginPage>
           if (!_otpSent)
             _GradientButton(
               label: 'Send OTP',
-              submitting: false,
-              onPressed: _sendOtp,
+              submitting: _submitting,
+              onPressed: () => _sendOtp(),
             ),
           if (_otpSent) ...[
             _FieldLabel(label: 'Enter OTP'),
@@ -429,14 +461,14 @@ class _LoginPageState extends State<LoginPage>
             TextFormField(
               controller: _otpC,
               keyboardType: TextInputType.number,
-              maxLength: 4,
+              maxLength: 6,
               decoration: _inputDeco(
-                hint: '4-digit OTP',
+                hint: '6-digit OTP',
                 icon: Icons.pin_outlined,
               ),
               validator: (v) {
                 if (v == null || v.trim().isEmpty) return 'OTP is required';
-                if (v.trim().length < 4) return 'Enter 4-digit OTP';
+                if (v.trim().length != 6) return 'Enter 6-digit OTP';
                 return null;
               },
             ),
@@ -444,7 +476,7 @@ class _LoginPageState extends State<LoginPage>
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: _sendOtp,
+                onPressed: () => _sendOtp(),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.deepBrick,
                   padding: EdgeInsets.zero,

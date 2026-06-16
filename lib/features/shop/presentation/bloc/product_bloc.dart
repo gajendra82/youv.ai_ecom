@@ -11,7 +11,11 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> {
   ProductBloc(this._repository) : super(const ProductState.initial()) {
     on<ProductsRequested>(_onProductsRequested);
     on<ProductCategoryChanged>(_onProductCategoryChanged);
+    on<ProductSearchChanged>(_onProductSearchChanged);
+    on<ProductLoadMore>(_onProductLoadMore);
   }
+
+  static const int pageSize = 8;
 
   final ProductRepository _repository;
 
@@ -23,15 +27,15 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> {
     try {
       final products = await _repository.fetchProducts();
       final categories = _extractCategories(products);
-      emit(
-        state.copyWith(
-          status: ProductStatus.success,
-          allProducts: products,
-          visibleProducts: products,
-          categories: categories,
-          selectedCategory: 'All',
-        ),
+      final next = state.copyWith(
+        status: ProductStatus.success,
+        allProducts: products,
+        categories: categories,
+        selectedCategory: 'All',
+        searchQuery: '',
+        displayLimit: pageSize,
       );
+      _emitVisible(emit, next);
     } catch (error) {
       emit(
         state.copyWith(
@@ -47,26 +51,70 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> {
     Emitter<ProductState> emit,
   ) {
     if (event.category == state.selectedCategory) return;
-    if (event.category == 'All') {
-      emit(
-        state.copyWith(
-          selectedCategory: event.category,
-          visibleProducts: state.allProducts,
-        ),
-      );
-      return;
-    }
+    final next = state.copyWith(
+      selectedCategory: event.category,
+      displayLimit: pageSize,
+    );
+    _emitVisible(emit, next);
+  }
 
-    final filtered = state.allProducts
-        .where((product) => product.displayCategory == event.category)
-        .toList(growable: false);
+  void _onProductSearchChanged(
+    ProductSearchChanged event,
+    Emitter<ProductState> emit,
+  ) {
+    final next = state.copyWith(
+      searchQuery: event.query,
+      displayLimit: pageSize,
+    );
+    _emitVisible(emit, next);
+  }
 
+  Future<void> _onProductLoadMore(
+    ProductLoadMore event,
+    Emitter<ProductState> emit,
+  ) async {
+    if (!state.hasMore || state.isLoadingMore) return;
+
+    emit(state.copyWith(isLoadingMore: true));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+
+    final nextLimit = state.displayLimit + pageSize;
+    final next = state.copyWith(displayLimit: nextLimit);
+    _emitVisible(emit, next.copyWith(isLoadingMore: false));
+  }
+
+  void _emitVisible(Emitter<ProductState> emit, ProductState base) {
+    final matching = _filterProducts(base);
+    final visible = matching.take(base.displayLimit).toList(growable: false);
     emit(
-      state.copyWith(
-        selectedCategory: event.category,
-        visibleProducts: filtered,
+      base.copyWith(
+        visibleProducts: visible,
+        totalMatching: matching.length,
+        hasMore: matching.length > base.displayLimit,
       ),
     );
+  }
+
+  List<ProductModel> _filterProducts(ProductState base) {
+    Iterable<ProductModel> list = base.allProducts;
+
+    if (base.selectedCategory != 'All') {
+      list = list.where(
+        (product) => product.displayCategory == base.selectedCategory,
+      );
+    }
+
+    final query = base.searchQuery.trim().toLowerCase();
+    if (query.isNotEmpty) {
+      list = list.where((product) {
+        return product.title.toLowerCase().contains(query) ||
+            product.description.toLowerCase().contains(query) ||
+            product.displayCategory.toLowerCase().contains(query) ||
+            product.category.toLowerCase().contains(query);
+      });
+    }
+
+    return list.toList(growable: false);
   }
 
   List<String> _extractCategories(List<ProductModel> products) {

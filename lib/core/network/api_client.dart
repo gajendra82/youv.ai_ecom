@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,12 +51,97 @@ class ApiClient {
 
   Uri _uri(String path) => Uri.parse('${ApiConstants.baseUrl}$path');
 
+  /// Build a URI against any explicit base URL (for APIs outside the default erp/api base).
+  Uri _uriAt(String baseUrl, String path) => Uri.parse('$baseUrl$path');
+
+  /// GET against an explicit base URL (e.g. astheticBaseUrl for /api/v3/ endpoints).
+  Future<Map<String, dynamic>> getAt(
+    String baseUrl,
+    String path, {
+    bool auth = true,
+  }) async {
+    try {
+      final response = await _client
+          .get(
+            _uriAt(baseUrl, path),
+            headers: await _headers(auth: auth),
+          )
+          .timeout(const Duration(seconds: 20));
+      return _processResponse(response);
+    } on SocketException {
+      throw const ApiException('Network error. Please check your connection.');
+    } on http.ClientException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('failed host lookup') ||
+          msg.contains('no address associated with hostname') ||
+          msg.contains('name or service not known')) {
+        throw const ApiException(
+          'Can’t reach the server. Check your internet or try again later.',
+        );
+      }
+      throw ApiException('Network error. Please try again.');
+    } on FormatException {
+      throw const ApiException('Invalid server response.');
+    }
+  }
+
+  /// POST against an explicit base URL.
+  Future<Map<String, dynamic>> postAt(
+    String baseUrl,
+    String path, {
+    Map<String, dynamic>? body,
+    bool auth = true,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            _uriAt(baseUrl, path),
+            headers: await _headers(auth: auth),
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(const Duration(seconds: 20));
+      return _processResponse(response);
+    } on SocketException {
+      throw const ApiException('Network error. Please check your connection.');
+    } on http.ClientException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('failed host lookup') ||
+          msg.contains('no address associated with hostname') ||
+          msg.contains('name or service not known')) {
+        throw const ApiException(
+          'Can’t reach the server. Check your internet or try again later.',
+        );
+      }
+      throw ApiException('Network error. Please try again.');
+    } on FormatException {
+      throw const ApiException('Invalid server response.');
+    }
+  }
+
   Future<Map<String, dynamic>> get(String path, {bool auth = true}) async {
-    final response = await _client.get(
-      _uri(path),
-      headers: await _headers(auth: auth),
-    );
-    return _processResponse(response);
+    try {
+      final response = await _client
+          .get(
+            _uri(path),
+            headers: await _headers(auth: auth),
+          )
+          .timeout(const Duration(seconds: 20));
+      return _processResponse(response);
+    } on SocketException {
+      throw const ApiException('Network error. Please check your connection.');
+    } on http.ClientException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('failed host lookup') ||
+          msg.contains('no address associated with hostname') ||
+          msg.contains('name or service not known')) {
+        throw const ApiException(
+          'Can’t reach the server. Check your internet or try again later.',
+        );
+      }
+      throw ApiException('Network error. Please try again.');
+    } on FormatException {
+      throw const ApiException('Invalid server response.');
+    }
   }
 
   Future<Map<String, dynamic>> post(
@@ -63,19 +149,57 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool auth = true,
   }) async {
-    final response = await _client.post(
-      _uri(path),
-      headers: await _headers(auth: auth),
-      body: body != null ? jsonEncode(body) : null,
-    );
-    return _processResponse(response);
+    try {
+      final response = await _client
+          .post(
+            _uri(path),
+            headers: await _headers(auth: auth),
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(const Duration(seconds: 20));
+      return _processResponse(response);
+    } on SocketException {
+      throw const ApiException('Network error. Please check your connection.');
+    } on http.ClientException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('failed host lookup') ||
+          msg.contains('no address associated with hostname') ||
+          msg.contains('name or service not known')) {
+        throw const ApiException(
+          'Can’t reach the server. Check your internet or try again later.',
+        );
+      }
+      throw ApiException('Network error. Please try again.');
+    } on FormatException {
+      throw const ApiException('Invalid server response.');
+    }
   }
 
   Map<String, dynamic> _processResponse(http.Response response) {
-    final decoded = jsonDecode(response.body);
-    if (decoded is Map<String, dynamic>) {
-      return decoded;
+    final status = response.statusCode;
+
+    // 204 No Content or genuinely empty body → return empty success envelope
+    final body = response.body.trim();
+    if (status == 204 || body.isEmpty) {
+      return {'success': true, 'data': []};
     }
+
+    // Non-2xx → throw so callers can show an error
+    if (status < 200 || status >= 300) {
+      String message;
+      try {
+        final err = jsonDecode(body);
+        message = (err is Map ? (err['message'] ?? err['msg'] ?? err['error']) : null)
+                ?.toString() ??
+            'Server error ($status)';
+      } catch (_) {
+        message = 'Server error ($status)';
+      }
+      throw ApiException(message);
+    }
+
+    final decoded = jsonDecode(body);
+    if (decoded is Map<String, dynamic>) return decoded;
     // Wrap list responses in a standard envelope
     return {'success': true, 'data': decoded};
   }

@@ -19,3 +19,16 @@ final class ProductCategoryChanged extends ProductEvent {
   @override
   List<Object?> get props => [category];
 }
+
+final class ProductSearchChanged extends ProductEvent {
+  const ProductSearchChanged(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
+final class ProductLoadMore extends ProductEvent {
+  const ProductLoadMore();
+}

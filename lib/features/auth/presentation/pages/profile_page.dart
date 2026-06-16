@@ -1,10 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/youv_ui.dart';
 import '../bloc/auth_cubit.dart';
 import 'login_page.dart';
+
+extension _ProfileText on BuildContext {
+  TextStyle pt({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? height,
+    double? letterSpacing,
+  }) {
+    return Theme.of(this).textTheme.bodyLarge!.copyWith(
+          fontSize: fontSize,
+          fontWeight: fontWeight,
+          color: color,
+          height: height,
+          letterSpacing: letterSpacing,
+        );
+  }
+}
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -26,6 +44,7 @@ class _LoggedOutView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -36,66 +55,31 @@ class _LoggedOutView extends StatelessWidget {
                 Container(
                   width: 100,
                   height: 100,
-                  decoration: const BoxDecoration(
-                    gradient: AppColors.brandGradient,
-                    shape: BoxShape.circle,
-                  ),
+                  decoration: YouvSurfaces.inset(radius: YouvRadii.xl),
                   child: const Icon(
                     Icons.person_outline_rounded,
-                    size: 52,
-                    color: Colors.white,
+                    size: 48,
+                    color: AppColors.text,
                   ),
                 ),
                 const SizedBox(height: 24),
                 Text(
                   'You\'re not signed in',
-                  style: GoogleFonts.poppins(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkMaroon,
-                  ),
+                  style: YouvText.title(context),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Sign in to manage your appointments,\norders, and loyalty rewards.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    color: AppColors.subText,
-                    height: 1.5,
-                  ),
+                  style: YouvText.meta(context)
+                      ?.copyWith(color: AppColors.subText, height: 1.5),
                 ),
                 const SizedBox(height: 32),
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: AppColors.brandGradient,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.deepBrick.withValues(alpha: 0.3),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(220, 54),
-                      backgroundColor: Colors.transparent,
-                      foregroundColor: Colors.white,
-                      shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    onPressed: () => LoginPage.show(context),
-                    child: Text(
-                      'Sign In',
-                      style: GoogleFonts.poppins(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                SizedBox(
+                  width: 220,
+                  child: YouvPrimaryButton(
+                    label: 'Sign in',
+                    onTap: () => LoginPage.show(context),
                   ),
                 ),
               ],
@@ -184,38 +168,53 @@ class _LoggedInViewState extends State<_LoggedInView>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: CustomScrollView(
-        slivers: [
-          // ── App bar ──
-          SliverAppBar(
-            expandedHeight: 0,
-            floating: true,
-            pinned: false,
-            backgroundColor: AppColors.background,
-            title: Text(
-              'My Profile',
-              style: GoogleFonts.poppins(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: AppColors.darkMaroon,
+      body: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          physics: const ClampingScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Profile',
+                        style:
+                            YouvText.display(context)?.copyWith(fontSize: 30),
+                      ),
+                    ),
+                    YouvIconButton(
+                      icon: Icons.settings_outlined,
+                      onTap: () => _showSettingsSheet(
+                        context,
+                        state: widget.state,
+                        onEditProfile: () => _showEditProfileSheet(
+                          context,
+                          state: widget.state,
+                        ),
+                      ),
+                      semanticLabel: 'Settings',
+                    ),
+                  ],
+                ),
               ),
             ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.settings_outlined),
-                color: AppColors.subText,
-                onPressed: () {},
-              ),
-            ],
-          ),
-
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
+            SliverToBoxAdapter(
+              child: Column(
+                children: [
                 // ── Avatar card ──
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  child: _ProfileCard(state: widget.state, tier: _tier),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  child: _ProfileCard(
+                    state: widget.state,
+                    tier: _tier,
+                    onEdit: () => _showEditProfileSheet(
+                      context,
+                      state: widget.state,
+                    ),
+                  ),
                 ),
 
                 const SizedBox(height: 20),
@@ -261,26 +260,23 @@ class _LoggedInViewState extends State<_LoggedInView>
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.mauveLight,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                    decoration: YouvSurfaces.inset(radius: YouvRadii.m),
                     child: TabBar(
                       controller: _tabController,
                       onTap: (_) => setState(() {}),
                       indicator: BoxDecoration(
-                        gradient: AppColors.brandGradient,
-                        borderRadius: BorderRadius.circular(14),
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(YouvRadii.m),
                       ),
                       indicatorSize: TabBarIndicatorSize.tab,
                       dividerColor: Colors.transparent,
                       labelColor: Colors.white,
-                      unselectedLabelColor: AppColors.deepBrick,
-                      labelStyle: GoogleFonts.poppins(
+                      unselectedLabelColor: AppColors.subText,
+                      labelStyle: context.pt(
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
                       ),
-                      unselectedLabelStyle: GoogleFonts.poppins(
+                      unselectedLabelStyle: context.pt(
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
                       ),
@@ -298,7 +294,21 @@ class _LoggedInViewState extends State<_LoggedInView>
                   animation: _tabController,
                   builder: (context, child) => _tabController.index == 0
                       ? _PointsHistoryTab(history: _history)
-                      : _AccountTab(state: widget.state),
+                      : _AccountTab(
+                          state: widget.state,
+                          onEditProfile: () => _showEditProfileSheet(
+                            context,
+                            state: widget.state,
+                          ),
+                          onOpenSettings: () => _showSettingsSheet(
+                            context,
+                            state: widget.state,
+                            onEditProfile: () => _showEditProfileSheet(
+                              context,
+                              state: widget.state,
+                            ),
+                          ),
+                        ),
                 ),
 
                 const SizedBox(height: 40),
@@ -306,6 +316,7 @@ class _LoggedInViewState extends State<_LoggedInView>
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -314,25 +325,22 @@ class _LoggedInViewState extends State<_LoggedInView>
 // ─── Profile Card ─────────────────────────────────────────────────────────────
 
 class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({required this.state, required this.tier});
+  const _ProfileCard({
+    required this.state,
+    required this.tier,
+    required this.onEdit,
+  });
 
   final AuthState state;
   final String tier;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.deepBrick.withValues(alpha: 0.07),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+      decoration: YouvSurfaces.card(
+        shadows: context.youv.shadowSoft,
       ),
       child: Row(
         children: [
@@ -342,16 +350,17 @@ class _ProfileCard extends StatelessWidget {
               Container(
                 width: 68,
                 height: 68,
-                decoration: const BoxDecoration(
-                  gradient: AppColors.brandGradient,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
                   shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.hairline),
                 ),
                 child: Center(
                   child: Text(
                     state.name.isNotEmpty
                         ? state.name[0].toUpperCase()
                         : '?',
-                    style: GoogleFonts.poppins(
+                    style: context.pt(
                       fontSize: 28,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
@@ -392,17 +401,14 @@ class _ProfileCard extends StatelessWidget {
               children: [
                 Text(
                   state.name,
-                  style: GoogleFonts.poppins(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.text,
+                  style: YouvText.subtitle(context)?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   state.email,
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
+                  style: YouvText.meta(context)?.copyWith(
                     color: AppColors.subText,
                   ),
                 ),
@@ -410,7 +416,7 @@ class _ProfileCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     state.phone,
-                    style: GoogleFonts.poppins(
+                    style: YouvText.meta(context)?.copyWith(
                       fontSize: 12,
                       color: AppColors.subText,
                     ),
@@ -421,8 +427,9 @@ class _ProfileCard extends StatelessWidget {
           ),
           IconButton(
             icon: const Icon(Icons.edit_outlined, size: 20),
-            color: AppColors.deepBrick,
-            onPressed: () {},
+            color: AppColors.subText,
+            onPressed: onEdit,
+            tooltip: 'Edit profile',
           ),
         ],
       ),
@@ -451,15 +458,9 @@ class _LoyaltyCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: AppColors.brandGradient,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.deepBrick.withValues(alpha: 0.35),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(YouvRadii.l),
+        boxShadow: context.youv.shadowSoft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -477,7 +478,7 @@ class _LoyaltyCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(
                     'youV Loyalty',
-                    style: GoogleFonts.poppins(
+                    style: context.pt(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
@@ -508,7 +509,7 @@ class _LoyaltyCard extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text(
                       '$tier Member',
-                      style: GoogleFonts.poppins(
+                      style: context.pt(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -522,7 +523,7 @@ class _LoyaltyCard extends StatelessWidget {
           const SizedBox(height: 20),
           Text(
             points.toString(),
-            style: GoogleFonts.poppins(
+            style: context.pt(
               fontSize: 44,
               fontWeight: FontWeight.w800,
               color: Colors.white,
@@ -531,7 +532,7 @@ class _LoyaltyCard extends StatelessWidget {
           ),
           Text(
             'loyalty points',
-            style: GoogleFonts.poppins(
+            style: context.pt(
               fontSize: 13,
               color: Colors.white.withValues(alpha: 0.75),
             ),
@@ -546,7 +547,7 @@ class _LoyaltyCard extends StatelessWidget {
                 children: [
                   Text(
                     'Progress to Gold',
-                    style: GoogleFonts.poppins(
+                    style: context.pt(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: Colors.white.withValues(alpha: 0.85),
@@ -554,7 +555,7 @@ class _LoyaltyCard extends StatelessWidget {
                   ),
                   Text(
                     '$remaining pts to go',
-                    style: GoogleFonts.poppins(
+                    style: context.pt(
                       fontSize: 11,
                       color: Colors.white.withValues(alpha: 0.7),
                     ),
@@ -633,7 +634,7 @@ class _LoyaltyStatChip extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             label,
-            style: GoogleFonts.poppins(
+            style: context.pt(
               fontSize: 11,
               fontWeight: FontWeight.w500,
               color: Colors.white.withValues(alpha: 0.9),
@@ -669,22 +670,12 @@ class _RedeemSection extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isActive
-              ? AppColors.deepBrick.withValues(alpha: 0.4)
-              : AppColors.border,
-          width: isActive ? 1.5 : 0.8,
+      decoration: YouvSurfaces.card(
+        border: BorderSide(
+          color: isActive ? AppColors.primary : AppColors.hairline,
+          width: isActive ? 1.5 : 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.deepBrick.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        shadows: context.youv.shadowSoft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -695,7 +686,7 @@ class _RedeemSection extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
+                  color: AppColors.primaryDeep,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
@@ -710,16 +701,14 @@ class _RedeemSection extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Redeem Points',
-                      style: GoogleFonts.poppins(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.darkMaroon,
+                      'Redeem points',
+                      style: YouvText.subtitle(context)?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
                       'Use points to get instant discount',
-                      style: GoogleFonts.poppins(
+                      style: context.pt(
                         fontSize: 11,
                         color: AppColors.subText,
                       ),
@@ -734,15 +723,13 @@ class _RedeemSection extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.mauveLight,
+                    color: AppColors.surfaceMuted,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     '−₹$rupees',
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
+                    style: YouvText.meta(context)?.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: AppColors.deepBrick,
                     ),
                   ),
                 ),
@@ -801,7 +788,7 @@ class _RedeemSection extends StatelessWidget {
                   Expanded(
                     child: Text(
                       'Deducting $redeemAmount points = ₹$rupees discount applied at checkout.',
-                      style: GoogleFonts.poppins(
+                      style: context.pt(
                         fontSize: 12,
                         color: AppColors.deepBrick,
                         fontWeight: FontWeight.w500,
@@ -847,21 +834,18 @@ class _RedeemChip extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          gradient: selected ? AppColors.brandGradient : null,
-          color: selected ? null : AppColors.mauveLight,
+          color: selected ? AppColors.primary : AppColors.surfaceMuted,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected
-                ? Colors.transparent
-                : AppColors.mediumRose.withValues(alpha: 0.5),
+            color: selected ? Colors.transparent : AppColors.hairline,
           ),
         ),
         child: Text(
           label ?? '$pts pts',
-          style: GoogleFonts.poppins(
+          style: context.pt(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : AppColors.deepBrick,
+            color: selected ? Colors.white : AppColors.text,
           ),
         ),
       ),
@@ -881,17 +865,7 @@ class _PointsHistoryTab extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.deepBrick.withValues(alpha: 0.05),
-              blurRadius: 12,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
+        decoration: YouvSurfaces.card(shadows: context.youv.shadowSoft),
         child: Column(
           children: [
             Padding(
@@ -899,11 +873,9 @@ class _PointsHistoryTab extends StatelessWidget {
               child: Row(
                 children: [
                   Text(
-                    'Transaction History',
-                    style: GoogleFonts.poppins(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.darkMaroon,
+                    'Transaction history',
+                    style: YouvText.subtitle(context)?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const Spacer(),
@@ -913,15 +885,15 @@ class _PointsHistoryTab extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.mauveLight,
+                      color: AppColors.surfaceMuted,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       '${history.length} entries',
-                      style: GoogleFonts.poppins(
+                      style: context.pt(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.deepBrick,
+                        color: AppColors.subText,
                       ),
                     ),
                   ),
@@ -958,7 +930,7 @@ class _TransactionRow extends StatelessWidget {
     final isEarned = transaction.type == TransactionType.earned;
     final color = isEarned ? const Color(0xFF2E7D32) : AppColors.deepBrick;
     final bgColor =
-        isEarned ? const Color(0xFFE8F5E9) : AppColors.mauveLight;
+        isEarned ? AppColors.success.withValues(alpha: 0.10) : AppColors.surfaceMuted;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -986,7 +958,7 @@ class _TransactionRow extends StatelessWidget {
               children: [
                 Text(
                   transaction.description,
-                  style: GoogleFonts.poppins(
+                  style: context.pt(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                     color: AppColors.text,
@@ -995,7 +967,7 @@ class _TransactionRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   transaction.date,
-                  style: GoogleFonts.poppins(
+                  style: context.pt(
                     fontSize: 11,
                     color: AppColors.subText,
                   ),
@@ -1006,7 +978,7 @@ class _TransactionRow extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             '${isEarned ? '+' : '−'}${transaction.points}',
-            style: GoogleFonts.poppins(
+            style: context.pt(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: color,
@@ -1021,9 +993,15 @@ class _TransactionRow extends StatelessWidget {
 // ─── Account Tab ─────────────────────────────────────────────────────────────
 
 class _AccountTab extends StatelessWidget {
-  const _AccountTab({required this.state});
+  const _AccountTab({
+    required this.state,
+    required this.onEditProfile,
+    required this.onOpenSettings,
+  });
 
   final AuthState state;
+  final VoidCallback onEditProfile;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -1036,24 +1014,46 @@ class _AccountTab extends StatelessWidget {
           _InfoTile(icon: Icons.phone_outlined, label: 'Phone', value: state.phone),
           const SizedBox(height: 8),
           _MenuTile(
+            icon: Icons.edit_outlined,
+            label: 'Edit profile',
+            onTap: onEditProfile,
+          ),
+          _MenuTile(
+            icon: Icons.settings_outlined,
+            label: 'Settings',
+            onTap: onOpenSettings,
+          ),
+          _MenuTile(
             icon: Icons.location_on_outlined,
             label: 'Saved Addresses',
-            onTap: () {},
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Saved addresses coming soon.')),
+              );
+            },
           ),
           _MenuTile(
             icon: Icons.receipt_long_outlined,
             label: 'Order History',
-            onTap: () {},
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Order history coming soon.')),
+              );
+            },
           ),
           _MenuTile(
             icon: Icons.notifications_outlined,
             label: 'Notifications',
-            onTap: () {},
+            onTap: onOpenSettings,
           ),
           _MenuTile(
             icon: Icons.help_outline_rounded,
             label: 'Help & Support',
-            onTap: () {},
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Support will be available soon.')),
+              );
+            },
           ),
           const SizedBox(height: 16),
           OutlinedButton.icon(
@@ -1069,7 +1069,7 @@ class _AccountTab extends StatelessWidget {
             icon: const Icon(Icons.logout_rounded, size: 20),
             label: Text(
               'Sign Out',
-              style: GoogleFonts.poppins(
+              style: context.pt(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
@@ -1087,18 +1087,18 @@ class _AccountTab extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           'Sign Out',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: context.pt(fontWeight: FontWeight.w700),
         ),
         content: Text(
           'Are you sure you want to sign out?',
-          style: GoogleFonts.poppins(color: AppColors.subText),
+          style: context.pt(color: AppColors.subText),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text(
               'Cancel',
-              style: GoogleFonts.poppins(color: AppColors.subText),
+              style: context.pt(color: AppColors.subText),
             ),
           ),
           FilledButton(
@@ -1114,7 +1114,7 @@ class _AccountTab extends StatelessWidget {
             },
             child: Text(
               'Sign Out',
-              style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+              style: context.pt(fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -1143,7 +1143,7 @@ class _InfoTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border, width: 0.8),
+          border: Border.all(color: AppColors.hairline),
         ),
         child: Row(
           children: [
@@ -1151,10 +1151,10 @@ class _InfoTile extends StatelessWidget {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: AppColors.mauveLight,
+                color: AppColors.surfaceMuted,
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: Icon(icon, size: 17, color: AppColors.deepBrick),
+              child: Icon(icon, size: 17, color: AppColors.text),
             ),
             const SizedBox(width: 14),
             Column(
@@ -1162,7 +1162,7 @@ class _InfoTile extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: GoogleFonts.poppins(
+                  style: context.pt(
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
                     color: AppColors.subText,
@@ -1172,7 +1172,7 @@ class _InfoTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   value.isNotEmpty ? value : '—',
-                  style: GoogleFonts.poppins(
+                  style: context.pt(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: AppColors.text,
@@ -1227,7 +1227,7 @@ class _MenuTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: GoogleFonts.poppins(
+                  style: context.pt(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: AppColors.text,
@@ -1239,6 +1239,326 @@ class _MenuTile extends StatelessWidget {
                 color: AppColors.subText,
                 size: 20,
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Profile sheets ───────────────────────────────────────────────────────────
+
+Future<void> _showEditProfileSheet(
+  BuildContext context, {
+  required AuthState state,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.background,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(YouvRadii.l)),
+    ),
+    builder: (_) => _EditProfileSheet(state: state),
+  );
+}
+
+void _showSettingsSheet(
+  BuildContext context, {
+  required AuthState state,
+  required VoidCallback onEditProfile,
+}) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: AppColors.background,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(YouvRadii.l)),
+    ),
+    builder: (ctx) => _SettingsSheet(onEditProfile: () {
+      Navigator.of(ctx).pop();
+      onEditProfile();
+    }),
+  );
+}
+
+class _EditProfileSheet extends StatefulWidget {
+  const _EditProfileSheet({required this.state});
+
+  final AuthState state;
+
+  @override
+  State<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<_EditProfileSheet> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _emailCtrl;
+  late final TextEditingController _phoneCtrl;
+  final _formKey = GlobalKey<FormState>();
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.state.name);
+    _emailCtrl = TextEditingController(text: widget.state.email);
+    _phoneCtrl = TextEditingController(text: widget.state.phone);
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    _phoneCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final err = await context.read<AuthCubit>().updateProfile(
+          name: _nameCtrl.text,
+          email: _emailCtrl.text,
+          phone: _phoneCtrl.text,
+        );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      return;
+    }
+    Navigator.of(context).pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Profile updated')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, bottom + 20),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: AppColors.hairline,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Text('Edit profile', style: YouvText.title(context)),
+            const SizedBox(height: 16),
+            _ProfileField(
+              controller: _nameCtrl,
+              label: 'Full name',
+              icon: Icons.person_outline,
+              validator: (v) =>
+                  v == null || v.trim().isEmpty ? 'Enter your name' : null,
+            ),
+            const SizedBox(height: 12),
+            _ProfileField(
+              controller: _emailCtrl,
+              label: 'Email',
+              icon: Icons.email_outlined,
+              keyboardType: TextInputType.emailAddress,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return 'Enter your email';
+                if (!v.contains('@')) return 'Enter a valid email';
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            _ProfileField(
+              controller: _phoneCtrl,
+              label: 'Phone',
+              icon: Icons.phone_outlined,
+              keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: 20),
+            YouvPrimaryButton(
+              label: _saving ? 'Saving…' : 'Save changes',
+              onTap: _saving ? null : _save,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileField extends StatelessWidget {
+  const _ProfileField({
+    required this.controller,
+    required this.label,
+    required this.icon,
+    this.keyboardType,
+    this.validator,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final IconData icon;
+  final TextInputType? keyboardType;
+  final String? Function(String?)? validator;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      validator: validator,
+      style: YouvText.body(context),
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, size: 20, color: AppColors.subText),
+        filled: true,
+        fillColor: AppColors.surface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(YouvRadii.s),
+          borderSide: const BorderSide(color: AppColors.hairline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(YouvRadii.s),
+          borderSide: const BorderSide(color: AppColors.hairline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(YouvRadii.s),
+          borderSide: const BorderSide(color: AppColors.primary),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsSheet extends StatefulWidget {
+  const _SettingsSheet({required this.onEditProfile});
+
+  final VoidCallback onEditProfile;
+
+  @override
+  State<_SettingsSheet> createState() => _SettingsSheetState();
+}
+
+class _SettingsSheetState extends State<_SettingsSheet> {
+  bool _notifications = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: AppColors.hairline,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          Text('Settings', style: YouvText.title(context)),
+          const SizedBox(height: 16),
+          _SettingsTile(
+            icon: Icons.edit_outlined,
+            label: 'Edit profile',
+            onTap: widget.onEditProfile,
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: YouvSurfaces.card(radius: YouvRadii.s),
+            child: Row(
+              children: [
+                const Icon(Icons.notifications_outlined,
+                    size: 20, color: AppColors.text),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text('Push notifications',
+                      style: YouvText.body(context)),
+                ),
+                Switch.adaptive(
+                  value: _notifications,
+                  activeTrackColor: AppColors.primary,
+                  onChanged: (v) => setState(() => _notifications = v),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          _SettingsTile(
+            icon: Icons.privacy_tip_outlined,
+            label: 'Privacy policy',
+            onTap: () {
+              Navigator.of(context).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Privacy policy coming soon.')),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          _SettingsTile(
+            icon: Icons.info_outline_rounded,
+            label: 'About YouV.AI',
+            onTap: () {
+              Navigator.of(context).pop();
+              showAboutDialog(
+                context: context,
+                applicationName: 'YouV.AI',
+                applicationVersion: '1.0.0',
+                children: const [
+                  Text('Beauty-tech platform for curated skincare and care.'),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsTile extends StatelessWidget {
+  const _SettingsTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(YouvRadii.s),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: YouvSurfaces.card(radius: YouvRadii.s),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: AppColors.text),
+              const SizedBox(width: 12),
+              Expanded(child: Text(label, style: YouvText.body(context))),
+              const Icon(Icons.chevron_right_rounded,
+                  color: AppColors.subText, size: 20),
             ],
           ),
         ),
