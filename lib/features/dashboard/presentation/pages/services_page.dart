@@ -26,44 +26,16 @@ class _ServicesPageState extends State<ServicesPage>
       icon: Icons.face_retouching_natural,
       tagline: 'Medical-grade facial care',
       stat: '8 treatments',
-      gradient: [Color(0xFF5A3F38), Color(0xFF4A3530)],
+      colors: [Color(0xFFED8FAC), Color(0xFF9A2845)],
       services: [
-        _ServiceData(
-          name: 'Chemical Peels',
-          desc: 'Exfoliate & brighten skin with medical-grade acids',
-          duration: '30–45 min',
-          price: '₹2,499',
-          successRate: '94%',
-          icon: Icons.spa_outlined,
-          tag: 'Popular',
-        ),
-        _ServiceData(
-          name: 'Laser Skin Resurfacing',
-          desc: 'Reduce scars, wrinkles and uneven texture with precision laser',
-          duration: '45–60 min',
-          price: '₹5,999',
-          successRate: '91%',
-          icon: Icons.flash_on_outlined,
-          tag: null,
-        ),
-        _ServiceData(
-          name: 'Microdermabrasion',
-          desc: 'Gentle exfoliation for smoother, glowing skin',
-          duration: '30 min',
-          price: '₹1,999',
-          successRate: '96%',
-          icon: Icons.grain_outlined,
-          tag: null,
-        ),
-        _ServiceData(
-          name: 'HydraFacial',
-          desc: 'Deep cleanse, extract and hydrate in one premium session',
-          duration: '40 min',
-          price: '₹3,499',
-          successRate: '98%',
-          icon: Icons.water_drop_outlined,
-          tag: 'Trending',
-        ),
+        _ServiceData('Chemical Peels', 'Exfoliate & brighten with medical-grade acids',
+            '30–45 min', '₹2,499', '94%', Icons.spa_outlined, 'Popular'),
+        _ServiceData('Laser Skin Resurfacing', 'Reduce scars, wrinkles and uneven texture',
+            '45–60 min', '₹5,999', '91%', Icons.flash_on_outlined, null),
+        _ServiceData('Microdermabrasion', 'Gentle exfoliation for smoother, glowing skin',
+            '30 min', '₹1,999', '96%', Icons.grain_outlined, null),
+        _ServiceData('HydraFacial', 'Deep cleanse, extract and hydrate in one session',
+            '40 min', '₹3,499', '98%', Icons.water_drop_outlined, 'Trending'),
       ],
     ),
     _CategoryData(
@@ -71,35 +43,14 @@ class _ServicesPageState extends State<ServicesPage>
       icon: Icons.auto_awesome,
       tagline: 'Turn back the clock',
       stat: '5 treatments',
-      gradient: [Color(0xFFB8956A), Color(0xFF9A7048)],
+      colors: [Color(0xFFD4A843), Color(0xFFB8860B)],
       services: [
-        _ServiceData(
-          name: 'Botox Injections',
-          desc: 'Smooth fine lines and prevent wrinkle formation',
-          duration: '15–20 min',
-          price: '₹8,999',
-          successRate: '97%',
-          icon: Icons.auto_fix_high_outlined,
-          tag: 'Top Rated',
-        ),
-        _ServiceData(
-          name: 'Dermal Fillers',
-          desc: 'Restore lost volume and sculpt facial contours naturally',
-          duration: '30 min',
-          price: '₹12,999',
-          successRate: '95%',
-          icon: Icons.face_retouching_natural_outlined,
-          tag: null,
-        ),
-        _ServiceData(
-          name: 'PRP Therapy',
-          desc: 'Platelet-rich plasma for natural skin rejuvenation',
-          duration: '45 min',
-          price: '₹6,499',
-          successRate: '89%',
-          icon: Icons.bloodtype_outlined,
-          tag: null,
-        ),
+        _ServiceData('Botox Injections', 'Smooth fine lines and prevent wrinkle formation',
+            '15–20 min', '₹8,999', '97%', Icons.auto_fix_high_outlined, 'Top Rated'),
+        _ServiceData('Dermal Fillers', 'Restore volume and sculpt facial contours naturally',
+            '30 min', '₹12,999', '95%', Icons.face_retouching_natural_outlined, null),
+        _ServiceData('PRP Therapy', 'Platelet-rich plasma for natural skin rejuvenation',
+            '45 min', '₹6,499', '89%', Icons.bloodtype_outlined, null),
       ],
     ),
     _CategoryData(
@@ -107,35 +58,14 @@ class _ServicesPageState extends State<ServicesPage>
       icon: Icons.content_cut_rounded,
       tagline: 'Regrow with confidence',
       stat: '4 treatments',
-      gradient: [Color(0xFF3A7D44), Color(0xFF2D6035)],
+      colors: [Color(0xFF5BA87A), Color(0xFF3A7D44)],
       services: [
-        _ServiceData(
-          name: 'Hair PRP',
-          desc: 'Stimulate hair follicles and dramatically reduce hair fall',
-          duration: '45 min',
-          price: '₹4,999',
-          successRate: '88%',
-          icon: Icons.content_cut_outlined,
-          tag: 'Popular',
-        ),
-        _ServiceData(
-          name: 'GFC Hair Treatment',
-          desc: 'Growth factor concentrate for visibly thicker, denser hair',
-          duration: '30 min',
-          price: '₹5,999',
-          successRate: '92%',
-          icon: Icons.science_outlined,
-          tag: 'New',
-        ),
-        _ServiceData(
-          name: 'Scalp Mesotherapy',
-          desc: 'Vitamin-infused micro-injections for scalp health',
-          duration: '30 min',
-          price: '₹3,499',
-          successRate: '85%',
-          icon: Icons.healing_outlined,
-          tag: null,
-        ),
+        _ServiceData('Hair PRP', 'Stimulate follicles and reduce hair fall dramatically',
+            '45 min', '₹4,999', '88%', Icons.content_cut_outlined, 'Popular'),
+        _ServiceData('GFC Hair Treatment', 'Growth factor concentrate for thicker hair',
+            '30 min', '₹5,999', '92%', Icons.science_outlined, 'New'),
+        _ServiceData('Scalp Mesotherapy', 'Vitamin-infused micro-injections for scalp health',
+            '30 min', '₹3,499', '85%', Icons.healing_outlined, null),
       ],
     ),
     _CategoryData(
@@ -143,26 +73,12 @@ class _ServicesPageState extends State<ServicesPage>
       icon: Icons.fitness_center_outlined,
       tagline: 'Sculpt your silhouette',
       stat: '3 treatments',
-      gradient: [Color(0xFF5B4AB0), Color(0xFF4A3A9A)],
+      colors: [Color(0xFFB06EBE), Color(0xFF7B3A8A)],
       services: [
-        _ServiceData(
-          name: 'CoolSculpting',
-          desc: 'Non-invasive fat reduction using controlled cooling technology',
-          duration: '60 min',
-          price: '₹15,999',
-          successRate: '90%',
-          icon: Icons.ac_unit_outlined,
-          tag: null,
-        ),
-        _ServiceData(
-          name: 'Laser Lipolysis',
-          desc: 'Targeted fat reduction with precision laser energy',
-          duration: '45 min',
-          price: '₹12,499',
-          successRate: '87%',
-          icon: Icons.fitness_center_outlined,
-          tag: null,
-        ),
+        _ServiceData('CoolSculpting', 'Non-invasive fat reduction using controlled cooling',
+            '60 min', '₹15,999', '90%', Icons.ac_unit_outlined, null),
+        _ServiceData('Laser Lipolysis', 'Targeted fat reduction with laser technology',
+            '45 min', '₹12,499', '87%', Icons.fitness_center_outlined, null),
       ],
     ),
   ];
@@ -170,16 +86,10 @@ class _ServicesPageState extends State<ServicesPage>
   @override
   void initState() {
     super.initState();
-    _entryCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-    );
+    _entryCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 480));
     _fade = CurvedAnimation(parent: _entryCtrl, curve: Curves.easeOut);
-    _slide = Tween<Offset>(
-      begin: const Offset(0, 0.06),
-      end: Offset.zero,
-    ).animate(
-        CurvedAnimation(parent: _entryCtrl, curve: Curves.easeOutCubic));
+    _slide = Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero)
+        .animate(CurvedAnimation(parent: _entryCtrl, curve: Curves.easeOutCubic));
     _entryCtrl.forward();
   }
 
@@ -189,48 +99,42 @@ class _ServicesPageState extends State<ServicesPage>
     super.dispose();
   }
 
-  void _switchCategory(int index) {
+  void _switchCategory(int i) {
     _entryCtrl.reset();
-    setState(() => _activeCategory = index);
+    setState(() => _activeCategory = i);
     _entryCtrl.forward();
   }
 
   @override
   Widget build(BuildContext context) {
-    final category = _categories[_activeCategory];
+    final cat = _categories[_activeCategory];
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
-          // ── Header ──
+          // Header
           SliverAppBar(
-            expandedHeight: 170,
+            expandedHeight: 180,
             pinned: true,
-            backgroundColor: AppColors.darkMaroon,
+            backgroundColor: AppColors.primaryDeep,
             foregroundColor: Colors.white,
             elevation: 0,
             scrolledUnderElevation: 0,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
-                decoration: const BoxDecoration(
-                  gradient: AppColors.heroBgGradient,
-                ),
+                decoration: const BoxDecoration(gradient: AppColors.heroBgGradient),
                 child: Stack(
                   children: [
                     Positioned(
-                      top: -30,
-                      right: -50,
+                      top: -30, right: -50,
                       child: Opacity(
-                        opacity: 0.07,
+                        opacity: 0.08,
                         child: Container(
-                          width: 200,
-                          height: 200,
+                          width: 200, height: 200,
                           decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.aiGold,
-                          ),
+                              shape: BoxShape.circle, color: AppColors.pinkLight),
                         ),
                       ),
                     ),
@@ -242,44 +146,31 @@ class _ServicesPageState extends State<ServicesPage>
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color:
-                                    AppColors.aiGold.withValues(alpha: 0.2),
+                                color: AppColors.aiGold.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color:
-                                      AppColors.aiGold.withValues(alpha: 0.3),
-                                ),
+                                    color: AppColors.aiGold.withValues(alpha: 0.35)),
                               ),
-                              child: Text(
-                                'AESTHETIC CLINIC',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.aiGold,
-                                  letterSpacing: 1.5,
-                                ),
-                              ),
+                              child: Text('AESTHETIC CLINIC',
+                                  style: GoogleFonts.poppins(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.aiGold,
+                                      letterSpacing: 1.5)),
                             ),
                             const SizedBox(height: 8),
-                            Text(
-                              'Our Services',
-                              style: GoogleFonts.poppins(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                                letterSpacing: -0.5,
-                              ),
-                            ),
-                            Text(
-                              'Dermatologist-certified aesthetic treatments',
-                              style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                color: Colors.white.withValues(alpha: 0.7),
-                              ),
-                            ),
+                            Text('Our Services',
+                                style: GoogleFonts.poppins(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    letterSpacing: -0.5)),
+                            Text('Dermatologist-certified aesthetic treatments',
+                                style: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    color: Colors.white.withValues(alpha: 0.72))),
                           ],
                         ),
                       ),
@@ -290,17 +181,16 @@ class _ServicesPageState extends State<ServicesPage>
             ),
           ),
 
-          // ── Category tabs ──
+          // Category tabs
           SliverPersistentHeader(
             pinned: true,
-            delegate: _CategoryTabDelegate(
-              categories: _categories,
-              activeIndex: _activeCategory,
-              onTap: _switchCategory,
-            ),
+            delegate: _TabDelegate(
+                categories: _categories,
+                activeIndex: _activeCategory,
+                onTap: _switchCategory),
           ),
 
-          // ── Content ──
+          // Content
           SliverToBoxAdapter(
             child: FadeTransition(
               opacity: _fade,
@@ -311,25 +201,19 @@ class _ServicesPageState extends State<ServicesPage>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Category hero banner
-                      _CategoryHero(category: category),
-                      const SizedBox(height: 20),
-                      // Trust badges
-                      _TrustBadges(),
-                      const SizedBox(height: 20),
-                      // Service cards
-                      ...category.services.asMap().entries.map(
-                            (e) => _ServiceCard(
-                              service: e.value,
-                              onBook: () async {
-                                final ok = await ensureAuthenticated(context);
-                                if (!ok || !context.mounted) return;
-                                Navigator.of(context).push(MaterialPageRoute(
-                                  builder: (_) => const BookAppointmentPage(),
-                                ));
-                              },
-                            ),
-                          ),
+                      _CategoryHero(category: cat),
+                      const SizedBox(height: 16),
+                      _TrustRow(),
+                      const SizedBox(height: 16),
+                      ...cat.services.map((s) => _ServiceCard(
+                            service: s,
+                            onBook: () async {
+                              final ok = await ensureAuthenticated(context);
+                              if (!ok || !context.mounted) return;
+                              Navigator.of(context).push(MaterialPageRoute(
+                                  builder: (_) => const BookAppointmentPage()));
+                            },
+                          )),
                       const SizedBox(height: 80),
                     ],
                   ),
@@ -339,18 +223,15 @@ class _ServicesPageState extends State<ServicesPage>
           ),
         ],
       ),
-
-      // ── Book CTA FAB ──
       floatingActionButton: Container(
         decoration: BoxDecoration(
           gradient: AppColors.brandGradient,
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primary.withValues(alpha: 0.38),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
+                color: AppColors.primary.withValues(alpha: 0.35),
+                blurRadius: 16,
+                offset: const Offset(0, 6))
           ],
         ),
         child: FloatingActionButton.extended(
@@ -358,21 +239,14 @@ class _ServicesPageState extends State<ServicesPage>
             final ok = await ensureAuthenticated(context);
             if (!ok || !context.mounted) return;
             Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const BookAppointmentPage()),
-            );
+                MaterialPageRoute(builder: (_) => const BookAppointmentPage()));
           },
           backgroundColor: Colors.transparent,
           elevation: 0,
-          icon: const Icon(Icons.calendar_today_rounded,
-              color: Colors.white, size: 18),
-          label: Text(
-            'Book Appointment',
-            style: GoogleFonts.poppins(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
+          icon: const Icon(Icons.calendar_today_rounded, color: Colors.white, size: 18),
+          label: Text('Book Appointment',
+              style: GoogleFonts.poppins(
+                  fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
         ),
       ),
     );
@@ -381,21 +255,14 @@ class _ServicesPageState extends State<ServicesPage>
 
 // ─── Category Tabs ────────────────────────────────────────────────────────────
 
-class _CategoryTabDelegate extends SliverPersistentHeaderDelegate {
-  _CategoryTabDelegate({
-    required this.categories,
-    required this.activeIndex,
-    required this.onTap,
-  });
-
+class _TabDelegate extends SliverPersistentHeaderDelegate {
+  _TabDelegate({required this.categories, required this.activeIndex, required this.onTap});
   final List<_CategoryData> categories;
   final int activeIndex;
   final void Function(int) onTap;
 
-  @override
-  double get minExtent => 62;
-  @override
-  double get maxExtent => 62;
+  @override double get minExtent => 62;
+  @override double get maxExtent => 62;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
@@ -413,50 +280,38 @@ class _CategoryTabDelegate extends SliverPersistentHeaderDelegate {
             onTap: () => onTap(i),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                 gradient: active
                     ? LinearGradient(
-                        colors: cat.gradient,
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                      )
+                        colors: cat.colors)
                     : null,
                 color: active ? null : Colors.white,
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: active ? Colors.transparent : AppColors.border,
-                ),
+                    color: active ? Colors.transparent : AppColors.border),
                 boxShadow: active
                     ? [
                         BoxShadow(
-                          color:
-                              cat.gradient.last.withValues(alpha: 0.28),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
+                            color: cat.colors.last.withValues(alpha: 0.28),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3))
                       ]
                     : null,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    cat.icon,
-                    size: 13,
-                    color: active ? Colors.white : AppColors.subText,
-                  ),
+                  Icon(cat.icon,
+                      size: 13, color: active ? Colors.white : AppColors.subText),
                   const SizedBox(width: 6),
-                  Text(
-                    cat.title,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight:
-                          active ? FontWeight.w700 : FontWeight.w500,
-                      color: active ? Colors.white : AppColors.text,
-                    ),
-                  ),
+                  Text(cat.title,
+                      style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                          color: active ? Colors.white : AppColors.text)),
                 ],
               ),
             ),
@@ -467,8 +322,7 @@ class _CategoryTabDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  bool shouldRebuild(_CategoryTabDelegate old) =>
-      old.activeIndex != activeIndex;
+  bool shouldRebuild(_TabDelegate old) => old.activeIndex != activeIndex;
 }
 
 // ─── Category Hero ────────────────────────────────────────────────────────────
@@ -485,24 +339,22 @@ class _CategoryHero extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: category.gradient,
+          colors: category.colors,
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: category.gradient.last.withValues(alpha: 0.32),
-            blurRadius: 20,
-            offset: const Offset(0, 7),
-          ),
+              color: category.colors.last.withValues(alpha: 0.30),
+              blurRadius: 20,
+              offset: const Offset(0, 7))
         ],
       ),
       child: Row(
         children: [
           Container(
-            width: 64,
-            height: 64,
+            width: 64, height: 64,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
+              color: Colors.white.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(18),
             ),
             child: Icon(category.icon, color: Colors.white, size: 32),
@@ -512,28 +364,21 @@ class _CategoryHero extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  category.title,
-                  style: GoogleFonts.poppins(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                Text(
-                  category.tagline,
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color: Colors.white.withValues(alpha: 0.75),
-                  ),
-                ),
+                Text(category.title,
+                    style: GoogleFonts.poppins(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -0.3)),
+                Text(category.tagline,
+                    style: GoogleFonts.poppins(
+                        fontSize: 12, color: Colors.white.withValues(alpha: 0.78))),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    _HeroBadge(label: category.stat),
+                    _HeroBadge(category.stat),
                     const SizedBox(width: 8),
-                    _HeroBadge(label: 'All Certified'),
+                    _HeroBadge('All Certified'),
                   ],
                 ),
               ],
@@ -546,7 +391,7 @@ class _CategoryHero extends StatelessWidget {
 }
 
 class _HeroBadge extends StatelessWidget {
-  const _HeroBadge({required this.label});
+  const _HeroBadge(this.label);
   final String label;
 
   @override
@@ -554,26 +399,21 @@ class _HeroBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
+        color: Colors.white.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
       ),
-      child: Text(
-        label,
-        style: GoogleFonts.poppins(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: Colors.white,
-        ),
-      ),
+      child: Text(label,
+          style: GoogleFonts.poppins(
+              fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white)),
     );
   }
 }
 
-// ─── Trust Badges ─────────────────────────────────────────────────────────────
+// ─── Trust Row ────────────────────────────────────────────────────────────────
 
-class _TrustBadges extends StatelessWidget {
-  static const _badges = [
+class _TrustRow extends StatelessWidget {
+  static const _items = [
     (Icons.verified_outlined, 'Board Certified'),
     (Icons.science_outlined, 'Clinically Tested'),
     (Icons.medical_services_outlined, 'MBBS Doctors'),
@@ -589,7 +429,7 @@ class _TrustBadges extends StatelessWidget {
         border: Border.all(color: AppColors.border),
       ),
       child: Row(
-        children: _badges.asMap().entries.map((e) {
+        children: _items.asMap().entries.map((e) {
           final i = e.key;
           final (icon, label) = e.value;
           return Expanded(
@@ -600,24 +440,17 @@ class _TrustBadges extends StatelessWidget {
                     children: [
                       Icon(icon, size: 18, color: AppColors.primary),
                       const SizedBox(height: 4),
-                      Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.poppins(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.text,
-                        ),
-                      ),
+                      Text(label,
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.poppins(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.text)),
                     ],
                   ),
                 ),
-                if (i < _badges.length - 1)
-                  Container(
-                    width: 1,
-                    height: 32,
-                    color: AppColors.border,
-                  ),
+                if (i < _items.length - 1)
+                  Container(width: 1, height: 32, color: AppColors.border),
               ],
             ),
           );
@@ -643,10 +476,9 @@ class _ServiceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 5),
-          ),
+              color: AppColors.primary.withValues(alpha: 0.06),
+              blurRadius: 16,
+              offset: const Offset(0, 5))
         ],
       ),
       child: Padding(
@@ -655,12 +487,10 @@ class _ServiceCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 52,
-              height: 52,
+              width: 52, height: 52,
               decoration: BoxDecoration(
-                gradient: AppColors.brandGradient,
-                borderRadius: BorderRadius.circular(16),
-              ),
+                  gradient: AppColors.brandGradient,
+                  borderRadius: BorderRadius.circular(16)),
               child: Icon(service.icon, color: Colors.white, size: 24),
             ),
             const SizedBox(width: 14),
@@ -672,93 +502,64 @@ class _ServiceCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: Text(
-                          service.name,
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                            color: AppColors.text,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
+                        child: Text(service.name,
+                            style: GoogleFonts.poppins(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                                color: AppColors.text,
+                                letterSpacing: -0.2)),
                       ),
                       if (service.tag != null) ...[
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            gradient: AppColors.goldGradient,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            service.tag!,
-                            style: GoogleFonts.poppins(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
+                              gradient: AppColors.goldGradient,
+                              borderRadius: BorderRadius.circular(8)),
+                          child: Text(service.tag!,
+                              style: GoogleFonts.poppins(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                  letterSpacing: 0.3)),
                         ),
                       ],
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    service.desc,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      color: AppColors.subText,
-                      height: 1.45,
-                    ),
-                  ),
+                  Text(service.desc,
+                      style: GoogleFonts.poppins(
+                          fontSize: 12, color: AppColors.subText, height: 1.45)),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      _InfoChip(
-                        icon: Icons.schedule_outlined,
-                        label: service.duration,
-                      ),
+                      _InfoChip(Icons.schedule_outlined, service.duration, false, false),
                       const SizedBox(width: 7),
-                      _InfoChip(
-                        icon: Icons.currency_rupee_rounded,
-                        label: service.price.replaceAll('₹', ''),
-                        accent: true,
-                      ),
+                      _InfoChip(Icons.currency_rupee_rounded,
+                          service.price.replaceAll('₹', ''), true, false),
                       const SizedBox(width: 7),
-                      _InfoChip(
-                        icon: Icons.verified_outlined,
-                        label: '${service.successRate} success',
-                        accent: false,
-                        greenAccent: true,
-                      ),
+                      _InfoChip(Icons.verified_outlined,
+                          service.successRate, false, true),
                       const Spacer(),
                       GestureDetector(
                         onTap: onBook,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           decoration: BoxDecoration(
                             gradient: AppColors.brandGradient,
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.primary
-                                    .withValues(alpha: 0.25),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
+                                  color: AppColors.primary.withValues(alpha: 0.25),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3))
                             ],
                           ),
-                          child: Text(
-                            'Book',
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
+                          child: Text('Book',
+                              style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white)),
                         ),
                       ),
                     ],
@@ -774,28 +575,23 @@ class _ServiceCard extends StatelessWidget {
 }
 
 class _InfoChip extends StatelessWidget {
-  const _InfoChip({
-    required this.icon,
-    required this.label,
-    this.accent = false,
-    this.greenAccent = false,
-  });
+  const _InfoChip(this.icon, this.label, this.accent, this.green);
   final IconData icon;
   final String label;
   final bool accent;
-  final bool greenAccent;
+  final bool green;
 
   @override
   Widget build(BuildContext context) {
-    final Color color = greenAccent
+    final Color color = green
         ? AppColors.success
         : accent
             ? AppColors.primary
             : AppColors.subText;
-    final Color bg = greenAccent
+    final Color bg = green
         ? AppColors.success.withValues(alpha: 0.08)
         : accent
-            ? AppColors.surfaceTint
+            ? AppColors.pinkTint
             : AppColors.background;
 
     return Container(
@@ -810,14 +606,9 @@ class _InfoChip extends StatelessWidget {
         children: [
           Icon(icon, size: 10, color: color),
           const SizedBox(width: 3),
-          Text(
-            label,
-            style: GoogleFonts.poppins(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
-          ),
+          Text(label,
+              style: GoogleFonts.poppins(
+                  fontSize: 10, fontWeight: FontWeight.w600, color: color)),
         ],
       ),
     );
@@ -832,27 +623,20 @@ class _CategoryData {
     required this.icon,
     required this.tagline,
     required this.stat,
-    required this.gradient,
+    required this.colors,
     required this.services,
   });
   final String title;
   final IconData icon;
   final String tagline;
   final String stat;
-  final List<Color> gradient;
+  final List<Color> colors;
   final List<_ServiceData> services;
 }
 
 class _ServiceData {
-  const _ServiceData({
-    required this.name,
-    required this.desc,
-    required this.duration,
-    required this.price,
-    required this.successRate,
-    required this.icon,
-    this.tag,
-  });
+  const _ServiceData(this.name, this.desc, this.duration, this.price,
+      this.successRate, this.icon, this.tag);
   final String name;
   final String desc;
   final String duration;

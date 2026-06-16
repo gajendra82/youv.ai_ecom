@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../appoinments/presentation/pages/appointments_page.dart';
 import '../../../auth/presentation/pages/profile_page.dart';
 import '../../../cart/presentation/bloc/cart_cubit.dart';
 import '../../../cart/presentation/pages/cart_page.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart';
 import '../bloc/product_bloc.dart';
 import 'shop_page.dart';
-
 
 class HomeShellPage extends StatefulWidget {
   const HomeShellPage({super.key});
@@ -21,7 +20,6 @@ class HomeShellPage extends StatefulWidget {
 class _HomeShellPageState extends State<HomeShellPage>
     with SingleTickerProviderStateMixin {
   int _index = 0;
-
   late final AnimationController _navAnim;
 
   void _goToShop() => _onDestinationSelected(1);
@@ -34,11 +32,7 @@ class _HomeShellPageState extends State<HomeShellPage>
   @override
   void initState() {
     super.initState();
-    _navAnim = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 250),
-    )..forward();
-
+    _navAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 250))..forward();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<ProductBloc>().add(const ProductsRequested());
@@ -61,7 +55,8 @@ class _HomeShellPageState extends State<HomeShellPage>
         children: [
           DashboardPage(onNavigateToShop: _goToShop),
           const ShopPage(),
-          const CartPage(),
+          CartPage(onBrowseShop: _goToShop),
+          const AppointmentsPage(),
           const ProfilePage(),
         ],
       ),
@@ -73,7 +68,7 @@ class _HomeShellPageState extends State<HomeShellPage>
   }
 }
 
-// ─── Premium Floating Navigation Bar ─────────────────────────────────────────
+// ─── Premium Navigation Bar ───────────────────────────────────────────────────
 
 class _PremiumNavBar extends StatelessWidget {
   const _PremiumNavBar({
@@ -85,72 +80,41 @@ class _PremiumNavBar extends StatelessWidget {
   final void Function(int) onDestinationSelected;
 
   static const _items = [
-    _NavItem(
-      icon: Icons.home_outlined,
-      activeIcon: Icons.home_rounded,
-      label: 'Home',
-    ),
-    _NavItem(
-      icon: Icons.storefront_outlined,
-      activeIcon: Icons.storefront_rounded,
-      label: 'Shop',
-    ),
-    _NavItem(
-      icon: Icons.shopping_bag_outlined,
-      activeIcon: Icons.shopping_bag_rounded,
-      label: 'Cart',
-    ),
-    _NavItem(
-      icon: Icons.person_outline_rounded,
-      activeIcon: Icons.person_rounded,
-      label: 'Profile',
-    ),
+    _NavItem(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Home'),
+    _NavItem(icon: Icons.storefront_outlined, activeIcon: Icons.storefront_rounded, label: 'Shop'),
+    _NavItem(icon: Icons.shopping_bag_outlined, activeIcon: Icons.shopping_bag_rounded, label: 'Cart'),
+    _NavItem(icon: Icons.calendar_month_outlined, activeIcon: Icons.calendar_month_rounded, label: 'Appts'),
+    _NavItem(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'Profile'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final bottomPadding = MediaQuery.of(context).padding.bottom;
-
+    final bottomPad = MediaQuery.of(context).padding.bottom;
+    final w = MediaQuery.of(context).size.width;
+    final compact = w < 430;
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkMaroon.withValues(alpha: 0.08),
-            blurRadius: 24,
-            offset: const Offset(0, -6),
-          ),
-        ],
+        border: const Border(top: BorderSide(color: AppColors.hairline, width: 1)),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
           padding: EdgeInsets.only(
-            left: 12,
-            right: 12,
-            top: 10,
-            bottom: bottomPadding > 0 ? 0 : 10,
+            left: compact ? 10 : 14,
+            right: compact ? 10 : 14,
+            top: compact ? 8 : 10,
+            bottom: bottomPad > 0 ? 0 : (compact ? 8 : 10),
           ),
           child: Row(
-            children: _items.asMap().entries.map((entry) {
-              final i = entry.key;
-              final item = entry.value;
+            children: _items.asMap().entries.map((e) {
+              final i = e.key;
               final active = i == selectedIndex;
-
-              if (i == 2) {
-                return Expanded(
-                  child: _CartNavItem(
-                    item: item,
-                    active: active,
-                    onTap: () => onDestinationSelected(i),
-                  ),
-                );
-              }
-
               return Expanded(
                 child: _NavBarItem(
-                  item: item,
+                  item: e.value,
                   active: active,
+                  compact: compact,
                   onTap: () => onDestinationSelected(i),
                 ),
               );
@@ -166,155 +130,51 @@ class _NavBarItem extends StatelessWidget {
   const _NavBarItem({
     required this.item,
     required this.active,
+    required this.compact,
     required this.onTap,
   });
-
   final _NavItem item;
   final bool active;
+  final bool compact;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Icon container
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              width: active ? 52 : 40,
-              height: 34,
-              decoration: active
-                  ? BoxDecoration(
-                      gradient: AppColors.brandGradient,
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.30),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    )
-                  : null,
-              child: Icon(
-                active ? item.activeIcon : item.icon,
-                size: 21,
-                color: active ? Colors.white : AppColors.subText,
-              ),
-            ),
-            const SizedBox(height: 4),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              style: GoogleFonts.poppins(
-                fontSize: 10,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-                color: active ? AppColors.primary : AppColors.subText,
-              ),
-              child: Text(item.label),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+    final labelStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontSize: compact ? 9 : 10,
+          height: 1.0,
+          fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+          color: active ? AppColors.text : AppColors.subText,
+        );
 
-class _CartNavItem extends StatelessWidget {
-  const _CartNavItem({
-    required this.item,
-    required this.active,
-    required this.onTap,
-  });
-
-  final _NavItem item;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(height: 6),
-          BlocBuilder<CartCubit, CartState>(
-            builder: (context, cartState) {
-              final count = cartState.totalItems;
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    width: active ? 52 : 40,
-                    height: 34,
-                    decoration: active
-                        ? BoxDecoration(
-                            gradient: AppColors.brandGradient,
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: [
-                              BoxShadow(
-                                color:
-                                    AppColors.primary.withValues(alpha: 0.30),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          )
-                        : null,
-                    child: Icon(
-                      active ? item.activeIcon : item.icon,
-                      size: 21,
-                      color: active ? Colors.white : AppColors.subText,
-                    ),
-                  ),
-                  if (count > 0)
-                    Positioned(
-                      top: -5,
-                      right: -4,
-                      child: Container(
-                        width: 17,
-                        height: 17,
-                        decoration: BoxDecoration(
-                          gradient: AppColors.goldGradient,
-                          shape: BoxShape.circle,
-                          border:
-                              Border.all(color: Colors.white, width: 1.5),
-                        ),
-                        child: Center(
-                          child: Text(
-                            count > 9 ? '9+' : '$count',
-                            style: const TextStyle(
-                              fontSize: 8,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            width: compact ? 40 : 44,
+            height: compact ? 32 : 34,
+            decoration: BoxDecoration(
+              color: active ? AppColors.tint : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(
+              active ? item.activeIcon : item.icon,
+              size: compact ? 19 : 20,
+              color: active ? AppColors.text : AppColors.subText,
+            ),
           ),
           const SizedBox(height: 4),
-          AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 200),
-            style: GoogleFonts.poppins(
-              fontSize: 10,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-              color: active ? AppColors.primary : AppColors.subText,
-            ),
-            child: Text(item.label),
+          Text(
+            item.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: labelStyle,
           ),
-          const SizedBox(height: 6),
         ],
       ),
     );
@@ -322,12 +182,7 @@ class _CartNavItem extends StatelessWidget {
 }
 
 class _NavItem {
-  const _NavItem({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-  });
-
+  const _NavItem({required this.icon, required this.activeIcon, required this.label});
   final IconData icon;
   final IconData activeIcon;
   final String label;

@@ -30,11 +30,12 @@ class ProductModel extends Equatable {
         0;
 
     // Image can be under `image_url`, `image`, or `product_image`
-    final image =
+    final imageRaw =
         (json['image_url'] as String?)?.trim() ??
         (json['product_image'] as String?)?.trim() ??
         (json['image'] as String?)?.trim() ??
         '';
+    final image = _normalizeImageUrl(imageRaw);
 
     // Category can be under `category` (object or string) or `category_name`
     String category = 'General';
@@ -44,7 +45,7 @@ class ProductModel extends Equatable {
     } else if (rawCat is String) {
       category = rawCat.trim().isEmpty ? 'General' : rawCat.trim();
     } else if (json['category_name'] is String) {
-      category = (json['category_name'] as String).trim();
+      category = (json['category_name'] as String?)?.trim() ?? 'General';
     }
 
     return ProductModel(
@@ -69,6 +70,18 @@ class ProductModel extends Equatable {
     if (v is num) return v.toDouble();
     if (v is String) return double.tryParse(v);
     return null;
+  }
+
+  static String _normalizeImageUrl(String url) {
+    final u = url.trim();
+    if (u.isEmpty) return '';
+    // The ERP frequently returns a generic placeholder which fails to load on web
+    // (and spams the console). Treat it as "no image".
+    final lower = u.toLowerCase();
+    if (lower.endsWith('/img/default.png') || lower.contains('img/default.png')) {
+      return '';
+    }
+    return u;
   }
 
   final int id;

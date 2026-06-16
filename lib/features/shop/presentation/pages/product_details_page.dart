@@ -16,55 +16,37 @@ class ProductDetailsPage extends StatefulWidget {
 
 class _ProductDetailsPageState extends State<ProductDetailsPage>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _entryCtrl;
+  late final AnimationController _ctrl;
   late final Animation<double> _fade;
   late final Animation<Offset> _slide;
 
   static const _benefits = [
-    _BenefitItem(
-      icon: Icons.water_drop_outlined,
-      title: 'Deep Hydration',
-      desc: 'Penetrates 10 layers deep for lasting moisture',
-    ),
-    _BenefitItem(
-      icon: Icons.shield_outlined,
-      title: 'Barrier Repair',
-      desc: 'Strengthens skin\'s natural protective barrier',
-    ),
-    _BenefitItem(
-      icon: Icons.auto_awesome,
-      title: 'Visible Glow',
-      desc: 'Clinically proven brightening in 2 weeks',
-    ),
+    (Icons.water_drop_outlined, 'Deep Hydration',
+        'Penetrates 10 layers deep for lasting 24-hour moisture'),
+    (Icons.shield_outlined, 'Barrier Repair',
+        "Strengthens skin's natural protective barrier"),
+    (Icons.auto_awesome, 'Visible Glow',
+        'Clinically proven brightening in just 2 weeks'),
   ];
 
   static const _ingredients = [
-    'Hyaluronic Acid',
-    'Niacinamide',
-    'Ceramides',
-    'Vitamin C',
-    'Peptides',
-    'Aloe Vera',
+    'Hyaluronic Acid', 'Niacinamide', 'Ceramides',
+    'Vitamin C', 'Peptides', 'Aloe Vera',
   ];
 
   @override
   void initState() {
     super.initState();
-    _entryCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
-    _fade = CurvedAnimation(parent: _entryCtrl, curve: Curves.easeOut);
-    _slide = Tween<Offset>(
-      begin: const Offset(0, 0.06),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _entryCtrl, curve: Curves.easeOutCubic));
-    _entryCtrl.forward();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+    _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
+    _slide = Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero)
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
+    _ctrl.forward();
   }
 
   @override
   void dispose() {
-    _entryCtrl.dispose();
+    _ctrl.dispose();
     super.dispose();
   }
 
@@ -80,14 +62,9 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>
           padding: const EdgeInsets.all(8),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.9),
+              color: Colors.white.withValues(alpha: 0.92),
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 8,
-                ),
-              ],
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8)],
             ),
             child: IconButton(
               icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 16),
@@ -101,18 +78,13 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>
             padding: const EdgeInsets.all(8),
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.9),
+                color: Colors.white.withValues(alpha: 0.92),
                 shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 8,
-                  ),
-                ],
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8)],
               ),
               child: IconButton(
                 icon: const Icon(Icons.favorite_border_rounded, size: 20),
-                color: AppColors.text,
+                color: AppColors.primary,
                 onPressed: () {},
               ),
             ),
@@ -129,67 +101,54 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>
                 child: CustomScrollView(
                   physics: const BouncingScrollPhysics(),
                   slivers: [
-                    // ── Hero image ──
-                    SliverToBoxAdapter(
-                      child: _ProductImageHero(product: widget.product),
-                    ),
+                    // Hero image
+                    SliverToBoxAdapter(child: _ImageHero(product: widget.product)),
 
-                    // ── Core info ──
+                    // Core info
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding:
-                            const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                         child: _ProductInfo(product: widget.product),
                       ),
                     ),
 
-                    // ── AI Match Score ──
+                    // AI Match
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding:
-                            const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                        child: _AIMatchScore(
-                            category: widget.product.displayCategory),
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                        child: _AIMatchCard(),
                       ),
                     ),
 
-                    // ── Benefits ──
+                    // Benefits
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding:
-                            const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
                         child: _BenefitsSection(benefits: _benefits),
                       ),
                     ),
 
-                    // ── Ingredients ──
+                    // Ingredients
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding:
-                            const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                        child: _IngredientsSection(
-                            ingredients: _ingredients),
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                        child: _IngredientsSection(ingredients: _ingredients),
                       ),
                     ),
 
-                    // ── How to use ──
+                    // Description
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding:
-                            const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                        child: _HowToUse(
-                            description: widget.product.description),
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                        child: _AboutSection(description: widget.product.description),
                       ),
                     ),
 
-                    const SliverToBoxAdapter(
-                        child: SizedBox(height: 120)),
+                    const SliverToBoxAdapter(child: SizedBox(height: 120)),
                   ],
                 ),
               ),
-
-              // ── Sticky CTA ──
-              _StickyAddToCart(product: widget.product),
+              _StickyCTA(product: widget.product),
             ],
           ),
         ),
@@ -198,10 +157,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>
   }
 }
 
-// ─── Hero Image ───────────────────────────────────────────────────────────────
-
-class _ProductImageHero extends StatelessWidget {
-  const _ProductImageHero({required this.product});
+class _ImageHero extends StatelessWidget {
+  const _ImageHero({required this.product});
   final ProductModel product;
 
   @override
@@ -209,45 +166,36 @@ class _ProductImageHero extends StatelessWidget {
     return Container(
       height: 340,
       width: double.infinity,
-      color: AppColors.surfaceTint,
+      decoration: const BoxDecoration(gradient: AppColors.softPinkGradient),
       child: Stack(
         children: [
-          // Decorative circle
           Positioned(
-            bottom: -40,
-            right: -40,
+            bottom: -40, right: -40,
             child: Container(
-              width: 180,
-              height: 180,
+              width: 200, height: 200,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.aiGold.withValues(alpha: 0.08),
+                color: AppColors.primary.withValues(alpha: 0.06),
               ),
             ),
           ),
           Positioned(
-            top: 40,
-            left: -30,
+            top: 50, left: -30,
             child: Container(
-              width: 120,
-              height: 120,
+              width: 130, height: 130,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.primary.withValues(alpha: 0.05),
+                color: AppColors.pinkLight.withValues(alpha: 0.5),
               ),
             ),
           ),
           Center(
             child: Image.network(
-              product.image,
-              height: 260,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const Column(
+              product.image, height: 260, fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.spa_outlined,
-                      size: 80, color: AppColors.aiGold),
-                  SizedBox(height: 8),
+                  Icon(Icons.spa_outlined, size: 80, color: AppColors.primary.withValues(alpha: 0.5)),
                 ],
               ),
             ),
@@ -257,8 +205,6 @@ class _ProductImageHero extends StatelessWidget {
     );
   }
 }
-
-// ─── Product Info ─────────────────────────────────────────────────────────────
 
 class _ProductInfo extends StatelessWidget {
   const _ProductInfo({required this.product});
@@ -269,91 +215,59 @@ class _ProductInfo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Category tag
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: AppColors.surfaceTint,
+            color: AppColors.pinkTint,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: AppColors.border),
           ),
-          child: Text(
-            product.displayCategory.toUpperCase(),
-            style: GoogleFonts.poppins(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primary,
-              letterSpacing: 1.2,
-            ),
-          ),
+          child: Text(product.displayCategory.toUpperCase(),
+              style: GoogleFonts.poppins(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                  letterSpacing: 1.2)),
         ),
         const SizedBox(height: 10),
-
-        // Product name
-        Text(
-          product.title,
-          style: GoogleFonts.poppins(
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-            height: 1.2,
-            letterSpacing: -0.5,
-          ),
-        ),
+        Text(product.title,
+            style: GoogleFonts.poppins(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: AppColors.text,
+                height: 1.2,
+                letterSpacing: -0.5)),
         const SizedBox(height: 12),
-
-        // Price + rating row
         Row(
           children: [
-            Text(
-              '₹ ${product.price.toStringAsFixed(0)}',
-              style: GoogleFonts.poppins(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
-                letterSpacing: -0.5,
-              ),
-            ),
+            Text('₹ ${product.price.toStringAsFixed(0)}',
+                style: GoogleFonts.poppins(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
+                    letterSpacing: -0.5)),
             const Spacer(),
             Row(
               children: [
-                const Icon(Icons.star_rounded,
-                    color: Color(0xFFFFB300), size: 16),
+                const Icon(Icons.star_rounded, color: Color(0xFFFFB300), size: 16),
                 const SizedBox(width: 3),
-                Text(
-                  '4.8',
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.text,
-                  ),
-                ),
-                Text(
-                  ' (234)',
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color: AppColors.subText,
-                  ),
-                ),
+                Text('4.8',
+                    style: GoogleFonts.poppins(
+                        fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text)),
+                Text(' (234)',
+                    style: GoogleFonts.poppins(fontSize: 12, color: AppColors.subText)),
               ],
             ),
           ],
         ),
-
         const SizedBox(height: 8),
         Row(
           children: [
-            const Icon(Icons.local_shipping_outlined,
-                size: 14, color: AppColors.success),
+            const Icon(Icons.local_shipping_outlined, size: 13, color: AppColors.success),
             const SizedBox(width: 5),
-            Text(
-              'Free delivery on orders above ₹499',
-              style: GoogleFonts.poppins(
-                fontSize: 12,
-                color: AppColors.success,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+            Text('Free delivery above ₹499',
+                style: GoogleFonts.poppins(
+                    fontSize: 12, color: AppColors.success, fontWeight: FontWeight.w500)),
           ],
         ),
       ],
@@ -361,12 +275,7 @@ class _ProductInfo extends StatelessWidget {
   }
 }
 
-// ─── AI Match Score ───────────────────────────────────────────────────────────
-
-class _AIMatchScore extends StatelessWidget {
-  const _AIMatchScore({required this.category});
-  final String category;
-
+class _AIMatchCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -376,47 +285,32 @@ class _AIMatchScore extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: AppColors.aiGold.withValues(alpha: 0.25),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
+              color: AppColors.aiGold.withValues(alpha: 0.25),
+              blurRadius: 12,
+              offset: const Offset(0, 4))
         ],
       ),
       child: Row(
         children: [
           Container(
-            width: 46,
-            height: 46,
+            width: 46, height: 46,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(13),
             ),
-            child: const Icon(
-              Icons.auto_awesome,
-              color: Colors.white,
-              size: 22,
-            ),
+            child: const Icon(Icons.auto_awesome, color: Colors.white, size: 22),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'AI Match Score: 94%',
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                Text(
-                  'Highly recommended for your skin profile',
-                  style: GoogleFonts.poppins(
-                    fontSize: 11,
-                    color: Colors.white.withValues(alpha: 0.85),
-                  ),
-                ),
+                Text('AI Match Score: 94%',
+                    style: GoogleFonts.poppins(
+                        fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                Text('Highly recommended for your skin profile',
+                    style: GoogleFonts.poppins(
+                        fontSize: 11, color: Colors.white.withValues(alpha: 0.85))),
               ],
             ),
           ),
@@ -426,11 +320,9 @@ class _AIMatchScore extends StatelessWidget {
   }
 }
 
-// ─── Benefits ────────────────────────────────────────────────────────────────
-
 class _BenefitsSection extends StatelessWidget {
   const _BenefitsSection({required this.benefits});
-  final List<_BenefitItem> benefits;
+  final List<(IconData, String, String)> benefits;
 
   @override
   Widget build(BuildContext context) {
@@ -439,8 +331,9 @@ class _BenefitsSection extends StatelessWidget {
       children: [
         _SectionTitle(title: 'Key Benefits'),
         const SizedBox(height: 12),
-        ...benefits.map(
-          (b) => Padding(
+        ...benefits.map((b) {
+          final (icon, title, desc) = b;
+          return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Container(
               padding: const EdgeInsets.all(14),
@@ -449,69 +342,45 @@ class _BenefitsSection extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
+                      color: AppColors.primary.withValues(alpha: 0.06),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3))
                 ],
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 40, height: 40,
                     decoration: BoxDecoration(
-                      gradient: AppColors.brandGradient,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(b.icon, color: Colors.white, size: 20),
+                        gradient: AppColors.brandGradient,
+                        borderRadius: BorderRadius.circular(12)),
+                    child: Icon(icon, color: Colors.white, size: 20),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          b.title,
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.text,
-                          ),
-                        ),
-                        Text(
-                          b.desc,
-                          style: GoogleFonts.poppins(
-                            fontSize: 11.5,
-                            color: AppColors.subText,
-                            height: 1.4,
-                          ),
-                        ),
+                        Text(title,
+                            style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.text)),
+                        Text(desc,
+                            style: GoogleFonts.poppins(
+                                fontSize: 11.5, color: AppColors.subText, height: 1.4)),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        ),
+          );
+        }),
       ],
     );
   }
 }
-
-class _BenefitItem {
-  const _BenefitItem({
-    required this.icon,
-    required this.title,
-    required this.desc,
-  });
-  final IconData icon;
-  final String title;
-  final String desc;
-}
-
-// ─── Ingredients ─────────────────────────────────────────────────────────────
 
 class _IngredientsSection extends StatelessWidget {
   const _IngredientsSection({required this.ingredients});
@@ -525,60 +394,43 @@ class _IngredientsSection extends StatelessWidget {
         _SectionTitle(title: 'Key Ingredients'),
         const SizedBox(height: 12),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: ingredients
-              .map(
-                (ing) => Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 7),
+          spacing: 8, runSpacing: 8,
+          children: ingredients.map((ing) => Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppColors.border),
+              boxShadow: [
+                BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.04),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2))
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6, height: 6,
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: AppColors.border),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.04),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          gradient: AppColors.goldGradient,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        ing,
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.text,
-                        ),
-                      ),
-                    ],
-                  ),
+                      gradient: AppColors.brandGradient, shape: BoxShape.circle),
                 ),
-              )
-              .toList(),
+                const SizedBox(width: 6),
+                Text(ing,
+                    style: GoogleFonts.poppins(
+                        fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.text)),
+              ],
+            ),
+          )).toList(),
         ),
       ],
     );
   }
 }
 
-// ─── How To Use ───────────────────────────────────────────────────────────────
-
-class _HowToUse extends StatelessWidget {
-  const _HowToUse({required this.description});
+class _AboutSection extends StatelessWidget {
+  const _AboutSection({required this.description});
   final String description;
 
   @override
@@ -600,18 +452,13 @@ class _HowToUse extends StatelessWidget {
                 ? 'A clinically-tested formulation designed for all skin types. Developed with dermatologists to deliver visible results within 2–4 weeks of consistent use.'
                 : description,
             style: GoogleFonts.poppins(
-              fontSize: 13.5,
-              color: AppColors.subText,
-              height: 1.65,
-            ),
+                fontSize: 13.5, color: AppColors.subText, height: 1.65),
           ),
         ),
       ],
     );
   }
 }
-
-// ─── Section Title ────────────────────────────────────────────────────────────
 
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle({required this.title});
@@ -622,32 +469,25 @@ class _SectionTitle extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 3,
-          height: 18,
+          width: 3, height: 18,
           decoration: BoxDecoration(
-            gradient: AppColors.brandGradient,
-            borderRadius: BorderRadius.circular(2),
-          ),
+              gradient: AppColors.brandGradient,
+              borderRadius: BorderRadius.circular(2)),
         ),
         const SizedBox(width: 10),
-        Text(
-          title,
-          style: GoogleFonts.poppins(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.text,
-            letterSpacing: -0.3,
-          ),
-        ),
+        Text(title,
+            style: GoogleFonts.poppins(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text,
+                letterSpacing: -0.3)),
       ],
     );
   }
 }
 
-// ─── Sticky Add To Cart ───────────────────────────────────────────────────────
-
-class _StickyAddToCart extends StatelessWidget {
-  const _StickyAddToCart({required this.product});
+class _StickyCTA extends StatelessWidget {
+  const _StickyCTA({required this.product});
   final ProductModel product;
 
   @override
@@ -658,46 +498,34 @@ class _StickyAddToCart extends StatelessWidget {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, -6),
-          ),
+              color: AppColors.primary.withValues(alpha: 0.08),
+              blurRadius: 20,
+              offset: const Offset(0, -6))
         ],
       ),
       child: BlocBuilder<CartCubit, CartState>(
-        builder: (context, cartState) {
-          final cartItem = cartState.items
-              .where((item) => item.product.id == product.id);
-          final qty = cartItem.isNotEmpty ? cartItem.first.quantity : 0;
+        builder: (context, s) {
+          final match = s.items.where((it) => it.product.id == product.id);
+          final qty = match.isNotEmpty ? match.first.quantity : 0;
 
           return Row(
             children: [
-              // Price
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Price',
-                    style: GoogleFonts.poppins(
-                      fontSize: 11,
-                      color: AppColors.subText,
-                    ),
-                  ),
-                  Text(
-                    '₹ ${product.price.toStringAsFixed(0)}',
-                    style: GoogleFonts.poppins(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
+                  Text('Price',
+                      style: GoogleFonts.poppins(
+                          fontSize: 11, color: AppColors.subText)),
+                  Text('₹ ${product.price.toStringAsFixed(0)}',
+                      style: GoogleFonts.poppins(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                          letterSpacing: -0.5)),
                 ],
               ),
               const SizedBox(width: 16),
-
-              // CTA or stepper
               Expanded(
                 child: qty == 0
                     ? GestureDetector(
@@ -705,13 +533,9 @@ class _StickyAddToCart extends StatelessWidget {
                           context.read<CartCubit>().addProduct(product);
                           ScaffoldMessenger.of(context)
                             ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                    '${product.shortTitle} added to cart'),
-                                duration: const Duration(seconds: 1),
-                              ),
-                            );
+                            ..showSnackBar(SnackBar(
+                                content: Text('${product.shortTitle} added'),
+                                duration: const Duration(seconds: 1)));
                         },
                         child: Container(
                           height: 52,
@@ -720,11 +544,9 @@ class _StickyAddToCart extends StatelessWidget {
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
-                                color:
-                                    AppColors.primary.withValues(alpha: 0.3),
-                                blurRadius: 14,
-                                offset: const Offset(0, 4),
-                              ),
+                                  color: AppColors.primary.withValues(alpha: 0.30),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 4))
                             ],
                           ),
                           child: Row(
@@ -733,14 +555,11 @@ class _StickyAddToCart extends StatelessWidget {
                               const Icon(Icons.shopping_bag_outlined,
                                   color: Colors.white, size: 18),
                               const SizedBox(width: 8),
-                              Text(
-                                'Add to Cart',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
+                              Text('Add to Cart',
+                                  style: GoogleFonts.poppins(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white)),
                             ],
                           ),
                         ),
@@ -748,14 +567,14 @@ class _StickyAddToCart extends StatelessWidget {
                     : Container(
                         height: 52,
                         decoration: BoxDecoration(
-                          color: AppColors.surfaceTint,
+                          color: AppColors.pinkTint,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                               color: AppColors.primary.withValues(alpha: 0.3)),
                         ),
                         child: Row(
                           children: [
-                            _CTAStepperBtn(
+                            _CtaStepBtn(
                               icon: qty == 1
                                   ? Icons.delete_outline_rounded
                                   : Icons.remove_rounded,
@@ -765,21 +584,17 @@ class _StickyAddToCart extends StatelessWidget {
                             ),
                             Expanded(
                               child: Center(
-                                child: Text(
-                                  '$qty in cart',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
+                                child: Text('$qty in cart',
+                                    style: GoogleFonts.poppins(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primary)),
                               ),
                             ),
-                            _CTAStepperBtn(
+                            _CtaStepBtn(
                               icon: Icons.add_rounded,
-                              onTap: () => context
-                                  .read<CartCubit>()
-                                  .addProduct(product),
+                              onTap: () =>
+                                  context.read<CartCubit>().addProduct(product),
                             ),
                           ],
                         ),
@@ -793,8 +608,8 @@ class _StickyAddToCart extends StatelessWidget {
   }
 }
 
-class _CTAStepperBtn extends StatelessWidget {
-  const _CTAStepperBtn({required this.icon, required this.onTap});
+class _CtaStepBtn extends StatelessWidget {
+  const _CtaStepBtn({required this.icon, required this.onTap});
   final IconData icon;
   final VoidCallback onTap;
 
@@ -805,11 +620,8 @@ class _CTAStepperBtn extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
-        child: SizedBox(
-          width: 48,
-          height: 52,
-          child: Icon(icon, size: 20, color: AppColors.primary),
-        ),
+        child: SizedBox(width: 48, height: 52,
+            child: Icon(icon, size: 20, color: AppColors.primary)),
       ),
     );
   }

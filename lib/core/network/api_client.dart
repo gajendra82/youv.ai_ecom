@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,11 +60,29 @@ class ApiClient {
     String path, {
     bool auth = true,
   }) async {
-    final response = await _client.get(
-      _uriAt(baseUrl, path),
-      headers: await _headers(auth: auth),
-    );
-    return _processResponse(response);
+    try {
+      final response = await _client
+          .get(
+            _uriAt(baseUrl, path),
+            headers: await _headers(auth: auth),
+          )
+          .timeout(const Duration(seconds: 20));
+      return _processResponse(response);
+    } on SocketException {
+      throw const ApiException('Network error. Please check your connection.');
+    } on http.ClientException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('failed host lookup') ||
+          msg.contains('no address associated with hostname') ||
+          msg.contains('name or service not known')) {
+        throw const ApiException(
+          'Can’t reach the server. Check your internet or try again later.',
+        );
+      }
+      throw ApiException('Network error. Please try again.');
+    } on FormatException {
+      throw const ApiException('Invalid server response.');
+    }
   }
 
   /// POST against an explicit base URL.
@@ -73,20 +92,56 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool auth = true,
   }) async {
-    final response = await _client.post(
-      _uriAt(baseUrl, path),
-      headers: await _headers(auth: auth),
-      body: body != null ? jsonEncode(body) : null,
-    );
-    return _processResponse(response);
+    try {
+      final response = await _client
+          .post(
+            _uriAt(baseUrl, path),
+            headers: await _headers(auth: auth),
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(const Duration(seconds: 20));
+      return _processResponse(response);
+    } on SocketException {
+      throw const ApiException('Network error. Please check your connection.');
+    } on http.ClientException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('failed host lookup') ||
+          msg.contains('no address associated with hostname') ||
+          msg.contains('name or service not known')) {
+        throw const ApiException(
+          'Can’t reach the server. Check your internet or try again later.',
+        );
+      }
+      throw ApiException('Network error. Please try again.');
+    } on FormatException {
+      throw const ApiException('Invalid server response.');
+    }
   }
 
   Future<Map<String, dynamic>> get(String path, {bool auth = true}) async {
-    final response = await _client.get(
-      _uri(path),
-      headers: await _headers(auth: auth),
-    );
-    return _processResponse(response);
+    try {
+      final response = await _client
+          .get(
+            _uri(path),
+            headers: await _headers(auth: auth),
+          )
+          .timeout(const Duration(seconds: 20));
+      return _processResponse(response);
+    } on SocketException {
+      throw const ApiException('Network error. Please check your connection.');
+    } on http.ClientException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('failed host lookup') ||
+          msg.contains('no address associated with hostname') ||
+          msg.contains('name or service not known')) {
+        throw const ApiException(
+          'Can’t reach the server. Check your internet or try again later.',
+        );
+      }
+      throw ApiException('Network error. Please try again.');
+    } on FormatException {
+      throw const ApiException('Invalid server response.');
+    }
   }
 
   Future<Map<String, dynamic>> post(
@@ -94,12 +149,30 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool auth = true,
   }) async {
-    final response = await _client.post(
-      _uri(path),
-      headers: await _headers(auth: auth),
-      body: body != null ? jsonEncode(body) : null,
-    );
-    return _processResponse(response);
+    try {
+      final response = await _client
+          .post(
+            _uri(path),
+            headers: await _headers(auth: auth),
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(const Duration(seconds: 20));
+      return _processResponse(response);
+    } on SocketException {
+      throw const ApiException('Network error. Please check your connection.');
+    } on http.ClientException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('failed host lookup') ||
+          msg.contains('no address associated with hostname') ||
+          msg.contains('name or service not known')) {
+        throw const ApiException(
+          'Can’t reach the server. Check your internet or try again later.',
+        );
+      }
+      throw ApiException('Network error. Please try again.');
+    } on FormatException {
+      throw const ApiException('Invalid server response.');
+    }
   }
 
   Map<String, dynamic> _processResponse(http.Response response) {

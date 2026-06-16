@@ -48,9 +48,11 @@ class DoctorModel {
       specialization: json['specialization'] as String? ??
           json['department'] as String? ??
           '',
-      imageUrl: json['profile_image'] as String? ??
-          json['image'] as String? ??
-          '',
+      imageUrl: _normalizeImageUrl(
+        (json['profile_image'] as String?) ??
+            (json['image'] as String?) ??
+            '',
+      ),
       establishmentId: estId,
     );
   }
@@ -59,5 +61,15 @@ class DoctorModel {
     if (v is int) return v;
     if (v is String) return int.tryParse(v) ?? 0;
     return 0;
+  }
+
+  static String _normalizeImageUrl(String url) {
+    final u = url.trim();
+    if (u.isEmpty) return '';
+    final lower = u.toLowerCase();
+    if (lower.endsWith('/img/default.png') || lower.contains('img/default.png')) {
+      return '';
+    }
+    return u;
   }
 }

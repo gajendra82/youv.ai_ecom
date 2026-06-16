@@ -46,11 +46,38 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   }
 
   void selectService(ServiceModel service) {
+    final current = state.selectedServices;
+    final exists = current.any((s) => s.id == service.id);
+
+    final next = exists
+        ? current.where((s) => s.id != service.id).toList(growable: false)
+        : <ServiceModel>[...current, service];
+
     emit(state.copyWith(
-      selectedService: service,
+      selectedServices: next,
+      // Keep selectedService as the "primary" for API compatibility.
+      selectedService: next.isEmpty ? null : next.first,
       slots: const [],
       clearSelectedDoctor: true,
       clearSelectedSlot: true,
+      clearError: true,
+    ));
+  }
+
+  void removeService(ServiceModel service) {
+    final next =
+        state.selectedServices.where((s) => s.id != service.id).toList(growable: false);
+    emit(state.copyWith(
+      selectedServices: next,
+      selectedService: next.isEmpty ? null : next.first,
+      clearError: true,
+    ));
+  }
+
+  void clearSelectedServices() {
+    emit(state.copyWith(
+      selectedServices: const [],
+      clearSelectedService: true,
       clearError: true,
     ));
   }
@@ -186,6 +213,9 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       roomId: room.id,
       slotTime: slot.time,
       date: dateStr,
+      notes: state.selectedServices.length > 1
+          ? 'Additional treatments: ${state.selectedServices.skip(1).map((s) => s.name).join(', ')}'
+          : null,
     );
 
     if (error != null) {
@@ -211,6 +241,7 @@ class AppointmentState extends Equatable {
     required this.doctors,
     required this.slots,
     required this.rooms,
+    required this.selectedServices,
     required this.selectedDate,
     required this.loadingServices,
     required this.loadingDoctors,
@@ -230,6 +261,7 @@ class AppointmentState extends Equatable {
         doctors: const [],
         slots: const [],
         rooms: const [],
+        selectedServices: const [],
         selectedDate: DateTime.now(),
         loadingServices: false,
         loadingDoctors: false,
@@ -242,6 +274,7 @@ class AppointmentState extends Equatable {
   final List<DoctorModel> doctors;
   final List<SlotModel> slots;
   final List<RoomModel> rooms;
+  final List<ServiceModel> selectedServices;
   final ServiceModel? selectedService;
   final DoctorModel? selectedDoctor;
   final SlotModel? selectedSlot;
@@ -256,7 +289,7 @@ class AppointmentState extends Equatable {
   final int docexaUserMapId;
 
   bool get canBook =>
-      selectedService != null &&
+      selectedServices.isNotEmpty &&
       selectedDoctor != null &&
       selectedSlot != null &&
       selectedRoom != null;
@@ -266,6 +299,7 @@ class AppointmentState extends Equatable {
     List<DoctorModel>? doctors,
     List<SlotModel>? slots,
     List<RoomModel>? rooms,
+    List<ServiceModel>? selectedServices,
     ServiceModel? selectedService,
     DoctorModel? selectedDoctor,
     SlotModel? selectedSlot,
@@ -289,6 +323,7 @@ class AppointmentState extends Equatable {
       doctors: doctors ?? this.doctors,
       slots: slots ?? this.slots,
       rooms: rooms ?? this.rooms,
+      selectedServices: selectedServices ?? this.selectedServices,
       selectedService: clearSelectedService ? null : (selectedService ?? this.selectedService),
       selectedDoctor: clearSelectedDoctor ? null : (selectedDoctor ?? this.selectedDoctor),
       selectedSlot: clearSelectedSlot ? null : (selectedSlot ?? this.selectedSlot),
@@ -307,6 +342,7 @@ class AppointmentState extends Equatable {
   @override
   List<Object?> get props => [
         services, doctors, slots, rooms,
+        selectedServices,
         selectedService, selectedDoctor, selectedSlot, selectedRoom,
         selectedDate, loadingServices, loadingDoctors, loadingSlots,
         booking, booked, errorMessage, docexaUserMapId,

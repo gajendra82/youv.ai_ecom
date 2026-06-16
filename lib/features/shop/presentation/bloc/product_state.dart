@@ -9,6 +9,11 @@ final class ProductState extends Equatable {
     required this.visibleProducts,
     required this.categories,
     required this.selectedCategory,
+    required this.searchQuery,
+    required this.displayLimit,
+    required this.totalMatching,
+    required this.hasMore,
+    required this.isLoadingMore,
     required this.errorMessage,
   });
 
@@ -18,6 +23,11 @@ final class ProductState extends Equatable {
       visibleProducts = const [],
       categories = const ['All'],
       selectedCategory = 'All',
+      searchQuery = '',
+      displayLimit = ProductBloc.pageSize,
+      totalMatching = 0,
+      hasMore = false,
+      isLoadingMore = false,
       errorMessage = null;
 
   final ProductStatus status;
@@ -25,6 +35,11 @@ final class ProductState extends Equatable {
   final List<ProductModel> visibleProducts;
   final List<String> categories;
   final String selectedCategory;
+  final String searchQuery;
+  final int displayLimit;
+  final int totalMatching;
+  final bool hasMore;
+  final bool isLoadingMore;
   final String? errorMessage;
 
   ProductState copyWith({
@@ -33,6 +48,11 @@ final class ProductState extends Equatable {
     List<ProductModel>? visibleProducts,
     List<String>? categories,
     String? selectedCategory,
+    String? searchQuery,
+    int? displayLimit,
+    int? totalMatching,
+    bool? hasMore,
+    bool? isLoadingMore,
     String? errorMessage,
   }) {
     return ProductState(
@@ -41,17 +61,27 @@ final class ProductState extends Equatable {
       visibleProducts: visibleProducts ?? this.visibleProducts,
       categories: categories ?? this.categories,
       selectedCategory: selectedCategory ?? this.selectedCategory,
+      searchQuery: searchQuery ?? this.searchQuery,
+      displayLimit: displayLimit ?? this.displayLimit,
+      totalMatching: totalMatching ?? this.totalMatching,
+      hasMore: hasMore ?? this.hasMore,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       errorMessage: errorMessage,
     );
   }
 
   @override
   List<Object?> get props => [
-    status,
-    allProducts,
-    visibleProducts,
-    categories,
-    selectedCategory,
-    errorMessage,
-  ];
+        status,
+        allProducts,
+        visibleProducts,
+        categories,
+        selectedCategory,
+        searchQuery,
+        displayLimit,
+        totalMatching,
+        hasMore,
+        isLoadingMore,
+        errorMessage,
+      ];
 }

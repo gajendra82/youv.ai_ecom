@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'dart:async';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../appoinments/model/doctor_model.dart';
@@ -69,68 +70,116 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
       },
       builder: (context, state) {
         return Scaffold(
-          appBar: AppBar(
-            title: const Text(
-              'Book Appointment',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            centerTitle: false,
-          ),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-            children: [
-              _sectionTitle('Select Consultation Type'),
-              const SizedBox(height: 12),
-              _ServicesSection(state: state),
-              const SizedBox(height: 20),
-              _sectionTitle('Select Doctor'),
-              const SizedBox(height: 12),
-              _DoctorsSection(state: state),
-              const SizedBox(height: 20),
-              _sectionTitle('Select Room'),
-              const SizedBox(height: 12),
-              _RoomsSection(state: state),
-              const SizedBox(height: 20),
-              _sectionTitle('Pick a Date'),
-              const SizedBox(height: 10),
-              _DatePicker(
-                selectedDate: state.selectedDate,
-                onDateSelected: (d) =>
-                    context.read<AppointmentCubit>().selectDate(d),
-              ),
-              const SizedBox(height: 20),
-              _sectionTitle('Available Time Slots'),
-              const SizedBox(height: 10),
-              _SlotsSection(state: state),
-              const SizedBox(height: 28),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.pink,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(double.infinity, 50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                  child: Row(
+                    children: [
+                      InkResponse(
+                        onTap: () => Navigator.of(context).pop(),
+                        radius: 24,
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppColors.hairline),
+                          ),
+                          child: const Icon(Icons.arrow_back_ios_new_rounded,
+                              size: 18, color: AppColors.text),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          'Scheduling your\nwellness experience',
+                          style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                                fontSize: 26,
+                                height: 1.05,
+                              ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                onPressed: state.canBook && !state.booking
-                    ? _confirmAppointment
-                    : null,
-                child: state.booking
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 130),
+                    children: [
+                      _sectionTitle('Consultation'),
+                      const SizedBox(height: 12),
+                      _SurfaceCard(child: _ServicesSection(state: state)),
+                      const SizedBox(height: 18),
+                      _sectionTitle('Specialist'),
+                      const SizedBox(height: 12),
+                      _SurfaceCard(child: _DoctorsSection(state: state)),
+                      const SizedBox(height: 18),
+                      _sectionTitle('Room'),
+                      const SizedBox(height: 12),
+                      _SurfaceCard(child: _RoomsSection(state: state)),
+                      const SizedBox(height: 18),
+                      _sectionTitle('Date'),
+                      const SizedBox(height: 12),
+                      _SurfaceCard(
+                        child: _DatePicker(
+                          selectedDate: state.selectedDate,
+                          onDateSelected: (d) =>
+                              context.read<AppointmentCubit>().selectDate(d),
                         ),
-                      )
-                    : const Text(
-                        'Confirm Appointment',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w600),
                       ),
-              ),
-            ],
+                      const SizedBox(height: 18),
+                      _sectionTitle('Time'),
+                      const SizedBox(height: 12),
+                      _SurfaceCard(child: _SlotsSection(state: state)),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    12,
+                    20,
+                    MediaQuery.of(context).padding.bottom > 0
+                        ? MediaQuery.of(context).padding.bottom
+                        : 18,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(top: BorderSide(color: AppColors.hairline, width: 1)),
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
+                      onPressed: state.canBook && !state.booking
+                          ? _confirmAppointment
+                          : null,
+                      child: state.booking
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Text('Confirm appointment'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -139,12 +188,30 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
 
   Widget _sectionTitle(String text) => Text(
         text,
-        style: GoogleFonts.poppins(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: AppColors.maroon,
-        ),
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppColors.text,
+            ),
       );
+}
+
+class _SurfaceCard extends StatelessWidget {
+  const _SurfaceCard({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.hairline, width: 1),
+      ),
+      child: child,
+    );
+  }
 }
 
 // ── Services ──────────────────────────────────────────────────────────────────
@@ -159,6 +226,10 @@ class _ServicesSection extends StatefulWidget {
 
 class _ServicesSectionState extends State<_ServicesSection> {
   String? _selectedCategory;
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+  Timer? _debounce;
+  bool _expanded = true;
 
   List<String> _categories(List<ServiceModel> services) {
     final seen = <String>{};
@@ -168,6 +239,35 @@ class _ServicesSectionState extends State<_ServicesSection> {
       if (c.isNotEmpty && seen.add(c)) out.add(c);
     }
     return out;
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onQueryChanged(String v) {
+    // Debounce to keep typing silky-smooth on web/low-end devices.
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 120), () {
+      if (!mounted) return;
+      setState(() => _query = v);
+    });
+  }
+
+  void _selectService(ServiceModel s) {
+    FocusScope.of(context).unfocus();
+    context.read<AppointmentCubit>().selectService(s);
+    setState(() {
+      _searchCtrl.clear();
+      _query = '';
+      // Keep list visible for multi-select; we collapse only when user is done.
+      // They can also collapse via the "Done" action in the selected header.
+      // Keep category context aligned with the selection.
+      if (s.category.isNotEmpty) _selectedCategory = s.category;
+    });
   }
 
   @override
@@ -192,15 +292,104 @@ class _ServicesSectionState extends State<_ServicesSection> {
     final categories = _categories(state.services);
     final hasConcerns = categories.isNotEmpty;
 
-    final visible = hasConcerns && _selectedCategory != null
-        ? state.services.where((s) => s.category == _selectedCategory).toList()
-        : (!hasConcerns ? state.services : <ServiceModel>[]);
+    final q = _query.trim().toLowerCase();
+
+    // Base list:
+    // - If user is searching, search across ALL services (even if no concern chip selected)
+    // - Otherwise, follow concern filtering rules
+    List<ServiceModel> visible;
+    if (q.isNotEmpty) {
+      visible = state.services;
+    } else {
+      visible = hasConcerns && _selectedCategory != null
+          ? state.services.where((s) => s.category == _selectedCategory).toList()
+          : (!hasConcerns ? state.services : <ServiceModel>[]);
+    }
+
+    if (q.isNotEmpty) {
+      visible = visible.where((s) {
+        final name = s.name.toLowerCase();
+        final desc = s.description.toLowerCase();
+        final cat = s.category.toLowerCase();
+        return name.contains(q) || desc.contains(q) || cat.contains(q);
+      }).toList(growable: false);
+    }
+
+    final selected = state.selectedServices;
+    final showCollapsedSelection = selected.isNotEmpty && !_expanded && q.isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (selected.isNotEmpty) ...[
+          _SelectedServicesPanel(
+            services: selected,
+            collapsed: showCollapsedSelection,
+            onChange: () => setState(() => _expanded = true),
+            onDone: () {
+              FocusScope.of(context).unfocus();
+              setState(() => _expanded = false);
+            },
+            onRemove: (s) => context.read<AppointmentCubit>().removeService(s),
+            onClearAll: () => context.read<AppointmentCubit>().clearSelectedServices(),
+          ),
+          const SizedBox(height: 14),
+        ],
+
+        // ── Search ─────────────────────────────────────────────────────────
+        if (!showCollapsedSelection) ...[
+          Container(
+            height: 46,
+            decoration: BoxDecoration(
+              color: AppColors.surfaceMuted,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.hairline, width: 1),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                const Icon(Icons.search_rounded,
+                    color: AppColors.subText, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: _onQueryChanged,
+                    style: const TextStyle(color: AppColors.text, fontSize: 14),
+                    decoration: const InputDecoration(
+                      hintText: 'Search consultations / treatments',
+                      hintStyle: TextStyle(color: AppColors.subText),
+                      border: InputBorder.none,
+                      isCollapsed: true,
+                    ),
+                  ),
+                ),
+                if (_query.trim().isNotEmpty)
+                  GestureDetector(
+                    onTap: () => setState(() {
+                      _searchCtrl.clear();
+                      _query = '';
+                    }),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.hairline, width: 1),
+                      ),
+                      child: const Icon(Icons.close_rounded,
+                          color: AppColors.subText, size: 18),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
         // ── Concern chips ──────────────────────────────────────────────────
-        if (hasConcerns) ...[
+        if (!showCollapsedSelection && hasConcerns) ...[
           SizedBox(
             height: 36,
             child: ListView(
@@ -221,10 +410,18 @@ class _ServicesSectionState extends State<_ServicesSection> {
         ],
 
         // ── Hint when no chip selected yet ────────────────────────────────
-        if (hasConcerns && _selectedCategory == null)
+        if (showCollapsedSelection)
+          const SizedBox.shrink()
+        else if (q.isEmpty && hasConcerns && _selectedCategory == null)
           const _HintCard(message: 'Select a concern above to see services.')
+        else if (visible.isEmpty)
+          const _HintCard(message: 'No matching consultations found.')
         else
-          _FlatServiceList(services: visible, state: state),
+          _FlatServiceList(
+            services: visible,
+            state: state,
+            onSelected: _selectService,
+          ),
       ],
     );
   }
@@ -249,11 +446,11 @@ class _ConcernChip extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? AppColors.maroon : AppColors.surface,
-          borderRadius: BorderRadius.circular(20),
+          color: selected ? AppColors.tint : Colors.white,
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected ? AppColors.maroon : AppColors.border,
-            width: selected ? 1.5 : 0.8,
+            color: AppColors.hairline,
+            width: 1,
           ),
         ),
         child: Text(
@@ -261,7 +458,7 @@ class _ConcernChip extends StatelessWidget {
           style: GoogleFonts.poppins(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : AppColors.subText,
+            color: selected ? AppColors.text : AppColors.subText,
           ),
         ),
       ),
@@ -271,21 +468,211 @@ class _ConcernChip extends StatelessWidget {
 
 // Flat list of service cards
 class _FlatServiceList extends StatelessWidget {
-  const _FlatServiceList({required this.services, required this.state});
+  const _FlatServiceList({
+    required this.services,
+    required this.state,
+    required this.onSelected,
+  });
   final List<ServiceModel> services;
   final AppointmentState state;
+  final ValueChanged<ServiceModel> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: services.map((s) {
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: services.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (context, i) {
+        final s = services[i];
         final selected = state.selectedService?.id == s.id;
         return _ServiceCard(
           service: s,
           selected: selected,
-          onTap: () => context.read<AppointmentCubit>().selectService(s),
+          onTap: () => onSelected(s),
         );
-      }).toList(),
+      },
+    );
+  }
+}
+
+class _SelectedServicesPanel extends StatelessWidget {
+  const _SelectedServicesPanel({
+    required this.services,
+    required this.collapsed,
+    required this.onChange,
+    required this.onDone,
+    required this.onRemove,
+    required this.onClearAll,
+  });
+  final List<ServiceModel> services;
+  final bool collapsed;
+  final VoidCallback onChange;
+  final VoidCallback onDone;
+  final ValueChanged<ServiceModel> onRemove;
+  final VoidCallback onClearAll;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.hairline, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.hairline, width: 1),
+                ),
+                child: const Icon(Icons.check_rounded,
+                    color: AppColors.text, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Selected treatments',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.subText,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${services.length} selected',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              if (collapsed)
+                _PillAction(label: 'Change', onTap: onChange)
+              else
+                _PillAction(label: 'Done', onTap: onDone),
+            ],
+          ),
+          if (!collapsed) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final s in services)
+                  _SelectedChip(
+                    label: s.name,
+                    onRemove: () => onRemove(s),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            GestureDetector(
+              onTap: onClearAll,
+              behavior: HitTestBehavior.opaque,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  'Clear all',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.subText,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SelectedChip extends StatelessWidget {
+  const _SelectedChip({required this.label, required this.onRemove});
+  final String label;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.hairline, width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 190),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          GestureDetector(
+            onTap: onRemove,
+            child: const Icon(Icons.close_rounded,
+                size: 16, color: AppColors.subText),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PillAction extends StatelessWidget {
+  const _PillAction({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.hairline, width: 1),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            color: AppColors.text,
+            fontSize: 13,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -308,22 +695,22 @@ class _ServiceCard extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: selected ? AppColors.roseSoft : AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
+          color: selected ? AppColors.surfaceMuted : Colors.white,
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: selected ? AppColors.maroon : AppColors.border,
-            width: selected ? 1.5 : 0.8,
+            color: AppColors.hairline,
+            width: 1,
           ),
         ),
         child: Row(
           children: [
             CircleAvatar(
               radius: 20,
-              backgroundColor: selected ? Colors.white : AppColors.roseSoft,
+              backgroundColor: selected ? AppColors.tint : AppColors.surfaceMuted,
               child: Text(
                 service.name.isNotEmpty ? service.name[0].toUpperCase() : 'S',
                 style: const TextStyle(
-                  color: AppColors.maroon,
+                  color: AppColors.text,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -359,7 +746,7 @@ class _ServiceCard extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.maroon,
+                      color: AppColors.text,
                     ),
                   ),
                 if (service.duration > 0)

@@ -177,7 +177,8 @@ Future<String?> sendOtp({
 
   } catch (e) {
 
-    return 'Unable to send OTP';
+    // Preserve actionable server/network errors (DNS, 4xx validation, etc.)
+    return e.toString();
   }
 }
  
@@ -239,11 +240,53 @@ Future<String?> sendOtp({
       );
       return null;
     } catch (e) {
-      return 'OTP verification failed';
+      // Preserve actionable server/network errors (DNS, 4xx validation, etc.)
+      return e.toString();
     }
   }
 
-  /// Fetch the authenticated user's profile from the API.
+  /// Update profile locally and sync with API when available.
+  Future<String?> updateProfile({
+    required String name,
+    required String email,
+    required String phone,
+  }) async {
+    final current = state;
+    if (!current.isLoggedIn) return 'Not signed in';
+
+    final parts = name.trim().split(RegExp(r'\s+'));
+    final firstName = parts.first;
+    final lastName = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+
+    try {
+      final json = await apiClient.post(
+        ApiConstants.profile,
+        body: {
+          'first_name': firstName,
+          'last_name': lastName,
+          'email': email.trim(),
+          'mobile': phone.trim(),
+        },
+      );
+      if (json['success'] == false) {
+        return (json['msg'] as String?) ??
+            (json['message'] as String?) ??
+            'Could not update profile';
+      }
+    } catch (_) {
+      // Save locally when the server is unreachable.
+    }
+
+    await _persistSession(
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      patientId: current.patientId,
+      docexaUserMapId: current.docexaUserMapId,
+    );
+    return null;
+  }
+
   Future<void> fetchProfile() async {
     try {
       final json = await apiClient.get(ApiConstants.profile);
