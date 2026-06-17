@@ -28,12 +28,12 @@ class YouvAiApp extends StatelessWidget {
       ],
       child: MultiBlocProvider(
         providers: [
-          BlocProvider(create: (_) => AuthCubit(apiClient: apiClient)),
-          BlocProvider(create: (_) => CartCubit(apiClient: apiClient)),
-          BlocProvider(create: (_) => AppointmentCubit(apiClient: apiClient)),
+          BlocProvider(create: (_) => AuthCubit(apiClient: apiClient)),  // login manager
+          BlocProvider(create: (_) => CartCubit(apiClient: apiClient)),  // cart manager
+          BlocProvider(create: (_) => AppointmentCubit(apiClient: apiClient)),  // appoinment manager
           BlocProvider(
-            create: (context) => ProductBloc(context.read<ProductRepository>()),
-          ),
+            create: (context) => ProductBloc(context.read<ProductRepository>()),  // product manager  
+          ),  // app.dart prepares all this manager and than start the app
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,

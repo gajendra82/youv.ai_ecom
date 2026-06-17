@@ -4,11 +4,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/youv_ui.dart';
 import '../../../auth/auth_gate.dart';
+import '../../../shop/data/models/product_model.dart';
 import '../../../shop/presentation/bloc/product_bloc.dart';
 import '../../../shop/presentation/pages/product_details_page.dart';
 import 'book_appointment_page.dart';
 
-class DashboardPage extends StatefulWidget {
+class DashboardPage extends StatefulWidget {  // data or state which changes over time are written inside the stateful widget
   const DashboardPage({
     super.key,
     this.onNavigateToShop,
@@ -16,7 +17,8 @@ class DashboardPage extends StatefulWidget {
   final VoidCallback? onNavigateToShop;
 
   @override
-  State<DashboardPage> createState() => _DashboardPageState();
+  State<DashboardPage> createState() => _DashboardPageState();  // this is the home page of the app 
+  // which is the dashboard page and it contains the quick actions, banner, trending products, etc.
 }
 
 class _DashboardPageState extends State<DashboardPage> {
@@ -44,12 +46,13 @@ class _DashboardPageState extends State<DashboardPage> {
       backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          physics: const ClampingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -58,13 +61,13 @@ class _DashboardPageState extends State<DashboardPage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: YouvText.display(context)
-                          ?.copyWith(fontSize: 38, height: 1.0),
+                          ?.copyWith(fontSize: 34, height: 1.0),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
                       'Youv.ai',
                       style: YouvText.meta(context)?.copyWith(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.w500,
                         color: AppColors.subText,
                       ),
@@ -72,49 +75,47 @@ class _DashboardPageState extends State<DashboardPage> {
                   ],
                 ),
               ),
-            ),
-
-            // Quick actions
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                 child: _QuickActions(
                   onProducts: widget.onNavigateToShop,
                   onAppointments: () => _book(context),
                   onSkinAnalysis: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Skin analysis coming soon.')),
+                      const SnackBar(
+                        content: Text('Skin analysis coming soon.'),
+                      ),
                     );
                   },
                 ),
               ),
-            ),
-
-            // Banner slot
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(20, 18, 20, 0),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 14, 20, 0),
                 child: _BannerPlaceholder(),
               ),
-            ),
-
-            // Trending products
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                child: _OurServicesSection(onBook: () => _book(context)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text('Trending products',
-                          style: YouvText.subtitle(context)
-                              ?.copyWith(fontSize: 18)),
+                      child: Text(
+                        'Trending products',
+                        style: YouvText.subtitle(context)
+                            ?.copyWith(fontSize: 17),
+                      ),
                     ),
                     GestureDetector(
                       onTap: widget.onNavigateToShop,
                       behavior: HitTestBehavior.opaque,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 6),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         child: Text(
                           'Shop',
                           style: YouvText.meta(context)?.copyWith(
@@ -127,72 +128,72 @@ class _DashboardPageState extends State<DashboardPage> {
                   ],
                 ),
               ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
-                child: BlocBuilder<ProductBloc, ProductState>(
-                  builder: (context, state) {
-                    if (state.status == ProductStatus.initial) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (!context.mounted) return;
-                        context.read<ProductBloc>().add(const ProductsRequested());
-                      });
-                      return const _TrendingSkeleton();
-                    }
-                    if (state.status == ProductStatus.loading) {
-                      return const _TrendingSkeleton();
-                    }
-                    if (state.status == ProductStatus.failure) {
-                      return Container(
-                        decoration: YouvSurfaces.card(radius: YouvRadii.xl),
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          state.errorMessage ?? 'Couldn’t load products.',
-                          style: YouvText.meta(context),
-                        ),
-                      );
-                    }
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: BlocBuilder<ProductBloc, ProductState>(
+                    builder: (context, state) {
+                      if (state.status == ProductStatus.initial) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!context.mounted) return;
+                          context
+                              .read<ProductBloc>()
+                              .add(const ProductsRequested());
+                        });
+                        return const _TrendingSkeleton();
+                      }
+                      if (state.status == ProductStatus.loading) {
+                        return const _TrendingSkeleton();
+                      }
+                      if (state.status == ProductStatus.failure) {
+                        return Container(
+                          decoration: YouvSurfaces.card(radius: YouvRadii.l),
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            state.errorMessage ?? 'Couldn’t load products.',
+                            style: YouvText.meta(context),
+                          ),
+                        );
+                      }
 
-                    final items =
-                        state.visibleProducts.take(6).toList(growable: false);
-                    if (items.isEmpty) {
-                      return Container(
-                        decoration: YouvSurfaces.card(radius: YouvRadii.xl),
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          'No products yet.',
-                          style: YouvText.meta(context),
-                        ),
-                      );
-                    }
+                      final items = state.allProducts
+                          .take(2)
+                          .toList(growable: false);
+                      if (items.isEmpty) {
+                        return Container(
+                          decoration: YouvSurfaces.card(radius: YouvRadii.l),
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            'No products yet.',
+                            style: YouvText.meta(context),
+                          ),
+                        );
+                      }
 
-                    return Column(
-                      children: items
-                          .map(
-                            (p) => Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: _TrendingRow(
-                                title: p.shortTitle,
-                                category: p.displayCategory,
-                                price: p.price,
-                                imageUrl: p.image,
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        ProductDetailsPage(product: p),
-                                  ),
-                                ),
-                              ),
+                      return ListView.separated(
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: 8),
+                        itemBuilder: (context, i) => _TrendingRow(
+                          title: items[i].shortTitle,
+                          category: items[i].displayCategory,
+                          price: items[i].price,
+                          imageUrl: items[i].image,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  ProductDetailsPage(product: items[i]),
                             ),
-                          )
-                          .toList(),
-                    );
-                  },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -487,7 +488,7 @@ class _BannerPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 148,
+      height: 178,
       width: double.infinity,
       decoration: YouvSurfaces.inset(radius: YouvRadii.xl),
       child: Center(
@@ -497,6 +498,196 @@ class _BannerPlaceholder extends StatelessWidget {
             color: AppColors.subText,
             fontWeight: FontWeight.w500,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OurServicesSection extends StatefulWidget {
+  const _OurServicesSection({required this.onBook});
+
+  final VoidCallback onBook;
+
+  @override
+  State<_OurServicesSection> createState() => _OurServicesSectionState();
+}
+
+class _OurServicesSectionState extends State<_OurServicesSection> {
+  final _scrollCtrl = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollCtrl.hasClients) return;
+    final pos = _scrollCtrl.position;
+    if (pos.pixels >= pos.maxScrollExtent - 80) {
+      context.read<ProductBloc>().add(const ProductServicesLoadMore());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<ProductBloc, ProductState>(
+      builder: (context, state) {
+        final services = state.visibleServices;
+        final total = state.allServices.length;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Our services',
+                    style: YouvText.subtitle(context)?.copyWith(fontSize: 17),
+                  ),
+                ),
+                if (total > 0)
+                  Text(
+                    '$total',
+                    style: YouvText.meta(context)?.copyWith(
+                      color: AppColors.subText,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (state.status == ProductStatus.loading ||
+                state.status == ProductStatus.initial)
+              SizedBox(
+                height: 100,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: 3,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (_, __) => Container(
+                    width: 140,
+                    decoration: YouvSurfaces.inset(radius: YouvRadii.m),
+                  ),
+                ),
+              )
+            else if (total == 0)
+              Container(
+                height: 72,
+                alignment: Alignment.center,
+                decoration: YouvSurfaces.inset(radius: YouvRadii.m),
+                child: Text(
+                  'No services available.',
+                  style: YouvText.meta(context)?.copyWith(
+                    color: AppColors.subText,
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: 100,
+                child: ListView.separated(
+                  controller: _scrollCtrl,
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: services.length +
+                      (state.isLoadingMoreServices ? 1 : 0),
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (context, i) {
+                    if (i >= services.length) {
+                      return const SizedBox(
+                        width: 48,
+                        child: Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    return _ServiceCard(
+                      service: services[i],
+                      onTap: widget.onBook,
+                    );
+                  },
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ServiceCard extends StatelessWidget {
+  const _ServiceCard({required this.service, required this.onTap});
+
+  final ProductModel service;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(YouvRadii.m),
+      child: Container(
+        width: 140,
+        padding: const EdgeInsets.all(10),
+        decoration: YouvSurfaces.card(
+          radius: YouvRadii.m,
+          shadows: context.youv.shadowSoft,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: service.image.isEmpty
+                    ? const Icon(Icons.spa_outlined,
+                        size: 18, color: AppColors.text)
+                    : Image.network(
+                        service.image,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.spa_outlined,
+                          size: 18,
+                          color: AppColors.text,
+                        ),
+                      ),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              service.shortTitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: YouvText.meta(context)?.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                height: 1.2,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -708,8 +899,6 @@ class _TrendingSkeleton extends StatelessWidget {
         );
     return Column(
       children: [
-        bone(72),
-        const SizedBox(height: 8),
         bone(72),
         const SizedBox(height: 8),
         bone(72),

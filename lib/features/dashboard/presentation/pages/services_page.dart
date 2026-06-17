@@ -26,7 +26,7 @@ class _ServicesPageState extends State<ServicesPage>
       icon: Icons.face_retouching_natural,
       tagline: 'Medical-grade facial care',
       stat: '8 treatments',
-      colors: [Color(0xFFED8FAC), Color(0xFF9A2845)],
+      colors: [AppColors.primaryPink, AppColors.darkRose],
       services: [
         _ServiceData('Chemical Peels', 'Exfoliate & brighten with medical-grade acids',
             '30–45 min', '₹2,499', '94%', Icons.spa_outlined, 'Popular'),
@@ -43,7 +43,7 @@ class _ServicesPageState extends State<ServicesPage>
       icon: Icons.auto_awesome,
       tagline: 'Turn back the clock',
       stat: '5 treatments',
-      colors: [Color(0xFFD4A843), Color(0xFFB8860B)],
+      colors: [AppColors.gold, AppColors.bronze],
       services: [
         _ServiceData('Botox Injections', 'Smooth fine lines and prevent wrinkle formation',
             '15–20 min', '₹8,999', '97%', Icons.auto_fix_high_outlined, 'Top Rated'),
@@ -58,7 +58,7 @@ class _ServicesPageState extends State<ServicesPage>
       icon: Icons.content_cut_rounded,
       tagline: 'Regrow with confidence',
       stat: '4 treatments',
-      colors: [Color(0xFF5BA87A), Color(0xFF3A7D44)],
+      colors: [AppColors.success, Color(0xFF3D8B5E)],
       services: [
         _ServiceData('Hair PRP', 'Stimulate follicles and reduce hair fall dramatically',
             '45 min', '₹4,999', '88%', Icons.content_cut_outlined, 'Popular'),
@@ -73,7 +73,7 @@ class _ServicesPageState extends State<ServicesPage>
       icon: Icons.fitness_center_outlined,
       tagline: 'Sculpt your silhouette',
       stat: '3 treatments',
-      colors: [Color(0xFFB06EBE), Color(0xFF7B3A8A)],
+      colors: [AppColors.darkBgStart, AppColors.darkBgEnd],
       services: [
         _ServiceData('CoolSculpting', 'Non-invasive fat reduction using controlled cooling',
             '60 min', '₹15,999', '90%', Icons.ac_unit_outlined, null),

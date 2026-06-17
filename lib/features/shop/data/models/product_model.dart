@@ -106,6 +106,18 @@ class ProductModel extends Equatable {
         .join(' ');
   }
 
+  bool get isService {
+    final cat = category.toLowerCase().trim();
+    return cat == 'service' || cat == 'services';
+  }
+
+  bool get isProduct {
+    final cat = category.toLowerCase().trim();
+    return cat == 'product' || cat == 'products';
+  }
+
+  bool get showPrice => !isService;
+
   int get discountPercent => 5 + (id % 4);
 
   Map<String, dynamic> toJson() => {

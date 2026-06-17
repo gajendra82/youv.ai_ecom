@@ -303,48 +303,16 @@ class _ProductShowcaseRow extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(YouvRadii.xl),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: Image.network(
-                product.image,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Center(
-                  child: Icon(
-                    Icons.spa_outlined,
-                    size: 56,
-                    color: AppColors.text.withValues(alpha: 0.25),
-                  ),
-                ),
-              ),
+        child: Image.network(
+          product.image,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => Center(
+            child: Icon(
+              Icons.spa_outlined,
+              size: 56,
+              color: AppColors.text.withValues(alpha: 0.25),
             ),
-            Positioned(
-              top: 12,
-              left: 12,
-              child: YouvPill(
-                label: 'AI match 94%',
-                leading: Container(
-                  width: 18,
-                  height: 18,
-                  decoration: const BoxDecoration(
-                    color: AppColors.aiGold,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'AI',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        height: 1,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

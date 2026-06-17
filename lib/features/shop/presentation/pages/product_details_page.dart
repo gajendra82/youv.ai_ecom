@@ -510,6 +510,7 @@ class _StickyCTA extends StatelessWidget {
 
           return Row(
             children: [
+              if (product.showPrice)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -517,6 +518,7 @@ class _StickyCTA extends StatelessWidget {
                   Text('Price',
                       style: GoogleFonts.poppins(
                           fontSize: 11, color: AppColors.subText)),
+                  if (product.showPrice)        
                   Text('₹ ${product.price.toStringAsFixed(0)}',
                       style: GoogleFonts.poppins(
                           fontSize: 22,

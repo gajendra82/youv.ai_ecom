@@ -62,7 +62,7 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(state.errorMessage!),
-              backgroundColor: Colors.red.shade700,
+              backgroundColor: AppColors.error,
             ),
           );
           context.read<AppointmentCubit>().clearError();
