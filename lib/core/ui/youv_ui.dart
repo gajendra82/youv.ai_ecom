@@ -40,7 +40,7 @@ class YouvSurfaces {
     List<BoxShadow> shadows = const [],
   }) {
     return BoxDecoration(
-      color: color ?? Colors.white,
+      color: color ?? AppColors.surface,
       borderRadius: BorderRadius.circular(radius),
       border: Border.fromBorderSide(border),
       boxShadow: shadows,
@@ -89,7 +89,7 @@ class YouvIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final youv = context.youv;
     final bg = tone == YouvIconButtonTone.neutral
-        ? Colors.white
+        ? AppColors.surface
         : AppColors.primaryDeep;
     final fg = tone == YouvIconButtonTone.neutral ? AppColors.text : Colors.white;
     final border = tone == YouvIconButtonTone.neutral
@@ -140,7 +140,7 @@ class YouvPrimaryButton extends StatelessWidget {
       width: double.infinity,
       child: FilledButton(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: AppColors.primaryDeep,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(YouvRadii.m),
@@ -320,10 +320,10 @@ class YouvGlass extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.10),
+            color: AppColors.whiteOverlay,
             borderRadius: BorderRadius.circular(radius),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.14),
+              color: AppColors.whiteOverlay,
               width: 1,
             ),
           ),

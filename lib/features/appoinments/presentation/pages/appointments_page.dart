@@ -81,15 +81,6 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                     _UpcomingCard(onBook: () => _book(context)),
                     const SizedBox(height: 22),
                     _SectionTitle(
-                      kicker: 'Care plan',
-                      title: 'Recommended treatments',
-                      actionLabel: 'Explore',
-                      onAction: () {},
-                    ),
-                    const SizedBox(height: 12),
-                    _TreatmentSuggestion(),
-                    const SizedBox(height: 22),
-                    _SectionTitle(
                       kicker: 'History',
                       title: 'Past consultations',
                       actionLabel: 'See all',
@@ -233,47 +224,6 @@ class _UpcomingCard extends StatelessWidget {
               style: YouvText.meta(context)),
         );
       },
-    );
-  }
-}
-
-class _TreatmentSuggestion extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: YouvSurfaces.card(radius: YouvRadii.xl),
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: AppColors.tint,
-              borderRadius: BorderRadius.circular(YouvRadii.l),
-            ),
-            child: const Icon(Icons.spa_outlined, color: AppColors.text),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Barrier recovery consult',
-                    style:
-                        YouvText.subtitle(context)?.copyWith(fontSize: 16)),
-                const SizedBox(height: 4),
-                Text('Why: persistent dryness + sensitivity signals this week.',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: YouvText.meta(context)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.subText),
-        ],
-      ),
     );
   }
 }
