@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/youv_ui.dart';
+import '../../../address/presentation/pages/saved_addresses_page.dart';
 import '../bloc/auth_cubit.dart';
 import 'login_page.dart';
 
@@ -928,7 +929,7 @@ class _TransactionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEarned = transaction.type == TransactionType.earned;
-    final color = isEarned ? const Color(0xFF2E7D32) : AppColors.deepBrick;
+    final color = isEarned ? AppColors.success : AppColors.primary;
     final bgColor =
         isEarned ? AppColors.success.withValues(alpha: 0.10) : AppColors.surfaceMuted;
 
@@ -1027,8 +1028,10 @@ class _AccountTab extends StatelessWidget {
             icon: Icons.location_on_outlined,
             label: 'Saved Addresses',
             onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Saved addresses coming soon.')),
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const SavedAddressesPage(),
+                ),
               );
             },
           ),
@@ -1059,8 +1062,8 @@ class _AccountTab extends StatelessWidget {
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(54),
-              foregroundColor: Colors.red.shade600,
-              side: BorderSide(color: Colors.red.shade200),
+              foregroundColor: AppColors.error,
+              side: const BorderSide(color: AppColors.error),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -1103,7 +1106,7 @@ class _AccountTab extends StatelessWidget {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.red.shade600,
+              backgroundColor: AppColors.error,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),

@@ -1,8 +1,10 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../model/doctor_model.dart';
+import '../../model/patient_appointment_model.dart';
 import '../../model/room_model.dart';
 import '../../model/service_model.dart';
 import '../../model/slot_model.dart';
@@ -36,7 +38,12 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         patientId: patientId,
         docexaUserMapId: docexaUserMapId,
       );
-      emit(state.copyWith(services: services, loadingServices: false));
+      emit(state.copyWith(
+        services: services,
+        loadingServices: false,
+        patientId: patientId,
+        docexaUserMapId: docexaUserMapId,
+      ));
     } catch (e) {
       emit(state.copyWith(
         loadingServices: false,
@@ -104,13 +111,28 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       clearSelectedSlot: true,
       clearError: true,
     ));
+    // Auto-load slots using new available-slots API.
+    final svc = state.selectedService ?? (state.selectedServices.isNotEmpty ? state.selectedServices.first : null);
+    if (svc == null) return;
+    loadSlots(
+      patientId: int.tryParse(state.patientId) ?? 0,
+      docexaUserMapId: state.docexaUserMapId,
+      clinicId: doctor.establishmentId != 0 ? doctor.establishmentId : state.docexaUserMapId,
+      serviceId: svc.id,
+      doctorId: doctor.id,
+      date: state.selectedDate,
+    );
   }
 
   // ── Rooms ─────────────────────────────────────────────────────────────────
 
   void loadRooms() {
     // TODO: Replace with real room API when available
-    emit(state.copyWith(rooms: RoomModel.placeholders()));
+    final rooms = RoomModel.placeholders();
+    emit(state.copyWith(
+      rooms: rooms,
+      selectedRoom: rooms.isEmpty ? null : rooms.first,
+    ));
   }
 
   void selectRoom(RoomModel room) {
@@ -120,33 +142,27 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       clearSelectedSlot: true,
       clearError: true,
     ));
-    // Auto-load slots if doctor + date are already selected
-    if (state.selectedDoctor != null) {
-      loadSlots(
-        establishmentId: state.selectedDoctor!.establishmentId != 0
-            ? state.selectedDoctor!.establishmentId
-            : state.docexaUserMapId,
-        doctorId: state.selectedDoctor!.id,
-        roomId: room.id,
-        date: state.selectedDate,
-      );
-    }
+    // Room selection is no longer part of the booking UX.
   }
 
   // ── Slots ─────────────────────────────────────────────────────────────────
 
   Future<void> loadSlots({
-    required int establishmentId,
+    required int patientId,
+    required int docexaUserMapId,
+    required int clinicId,
+    required int serviceId,
     required int doctorId,
-    required int roomId,
     required DateTime date,
   }) async {
     emit(state.copyWith(loadingSlots: true, errorMessage: null));
     try {
       final slots = await _slotApi.getSlots(
-        establishmentId: establishmentId,
+        patientId: patientId,
+        docexaUserMapId: docexaUserMapId,
+        clinicId: clinicId,
+        serviceId: serviceId,
         doctorId: doctorId,
-        roomId: roomId,
         date: date,
       );
       emit(state.copyWith(slots: slots, loadingSlots: false));
@@ -171,18 +187,70 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       clearSelectedSlot: true,
       clearError: true,
     ));
-    // Auto-reload slots if doctor + room are already selected
-    if (state.selectedDoctor != null && state.selectedRoom != null) {
-      final estId = state.selectedDoctor!.establishmentId != 0
-          ? state.selectedDoctor!.establishmentId
-          : state.docexaUserMapId;
-      loadSlots(
-        establishmentId: estId,
-        doctorId: state.selectedDoctor!.id,
-        roomId: state.selectedRoom!.id,
-        date: date,
+    // Auto-reload slots when doctor + service are selected.
+    final doc = state.selectedDoctor;
+    final svc = state.selectedService ?? (state.selectedServices.isNotEmpty ? state.selectedServices.first : null);
+    if (doc == null || svc == null) return;
+    loadSlots(
+      patientId: int.tryParse(state.patientId) ?? 0,
+      docexaUserMapId: state.docexaUserMapId,
+      clinicId: doc.establishmentId != 0 ? doc.establishmentId : state.docexaUserMapId,
+      serviceId: svc.id,
+      doctorId: doc.id,
+      date: date,
+    );
+  }
+
+  // ── Patient appointments ──────────────────────────────────────────────────
+
+  Future<void> loadPatientAppointments({
+    required String patientId,
+    int page = 1,
+    String reason = 'manual',
+  }) async {
+    if (patientId.isEmpty) {
+      debugPrint(
+        '[AppointmentsCubit] skip load ($reason): empty patientId',
       );
+      return;
     }
+
+    debugPrint(
+      '[AppointmentsCubit] load start ($reason) patientId=$patientId page=$page',
+    );
+
+    emit(state.copyWith(loadingAppointments: true, appointmentsError: null));
+    try {
+      final result = await _appointmentApi.getPatientAppointments(
+        patientId: patientId,
+        page: page,
+      );
+      debugPrint(
+        '[AppointmentsCubit] load success ($reason): '
+        '${result.appointments.length} appointment(s)',
+      );
+      emit(state.copyWith(
+        patientAppointments: result.appointments,
+        loadingAppointments: false,
+        patientId: patientId,
+      ));
+    } catch (e) {
+      debugPrint('[AppointmentsCubit] load failed ($reason): $e');
+      emit(state.copyWith(
+        loadingAppointments: false,
+        appointmentsError: 'Could not load appointments. Check your connection.',
+      ));
+    }
+  }
+
+  void clearPatientAppointments() {
+    debugPrint('[AppointmentsCubit] clearing cached appointments');
+    emit(state.copyWith(
+      patientAppointments: const [],
+      loadingAppointments: false,
+      appointmentsError: null,
+      clearAppointmentsError: true,
+    ));
   }
 
   // ── Book ──────────────────────────────────────────────────────────────────
@@ -191,12 +259,14 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     required String patientId,
     required int docexaUserMapId,
   }) async {
-    final svc = state.selectedService;
     final doc = state.selectedDoctor;
     final slot = state.selectedSlot;
     final room = state.selectedRoom;
 
-    if (svc == null || doc == null || slot == null || room == null) {
+    if (state.selectedServices.isEmpty ||
+        doc == null ||
+        slot == null ||
+        room == null) {
       emit(state.copyWith(errorMessage: 'Please complete all selections'));
       return;
     }
@@ -208,7 +278,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     final error = await _appointmentApi.createAppointment(
       patientId: patientId,
       docexaUserMapId: docexaUserMapId,
-      serviceId: svc.id,
+      serviceIds: state.selectedServices.map((service) => service.id).toList(),
       doctorId: doc.id,
       roomId: room.id,
       slotTime: slot.time,
@@ -221,6 +291,10 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     if (error != null) {
       emit(state.copyWith(booking: false, errorMessage: error));
     } else {
+      await loadPatientAppointments(
+        patientId: patientId,
+        reason: 'booking-success',
+      );
       emit(state.copyWith(booking: false, booked: true));
     }
   }
@@ -246,13 +320,17 @@ class AppointmentState extends Equatable {
     required this.loadingServices,
     required this.loadingDoctors,
     required this.loadingSlots,
+    required this.loadingAppointments,
     required this.booking,
     required this.booked,
+    this.patientAppointments = const [],
+    this.patientId = '',
     this.selectedService,
     this.selectedDoctor,
     this.selectedSlot,
     this.selectedRoom,
     this.errorMessage,
+    this.appointmentsError,
     this.docexaUserMapId = 0,
   });
 
@@ -266,6 +344,7 @@ class AppointmentState extends Equatable {
         loadingServices: false,
         loadingDoctors: false,
         loadingSlots: false,
+        loadingAppointments: false,
         booking: false,
         booked: false,
       );
@@ -275,6 +354,7 @@ class AppointmentState extends Equatable {
   final List<SlotModel> slots;
   final List<RoomModel> rooms;
   final List<ServiceModel> selectedServices;
+  final String patientId;
   final ServiceModel? selectedService;
   final DoctorModel? selectedDoctor;
   final SlotModel? selectedSlot;
@@ -283,9 +363,12 @@ class AppointmentState extends Equatable {
   final bool loadingServices;
   final bool loadingDoctors;
   final bool loadingSlots;
+  final bool loadingAppointments;
   final bool booking;
   final bool booked;
+  final List<PatientAppointmentModel> patientAppointments;
   final String? errorMessage;
+  final String? appointmentsError;
   final int docexaUserMapId;
 
   bool get canBook =>
@@ -300,6 +383,7 @@ class AppointmentState extends Equatable {
     List<SlotModel>? slots,
     List<RoomModel>? rooms,
     List<ServiceModel>? selectedServices,
+    String? patientId,
     ServiceModel? selectedService,
     DoctorModel? selectedDoctor,
     SlotModel? selectedSlot,
@@ -308,10 +392,14 @@ class AppointmentState extends Equatable {
     bool? loadingServices,
     bool? loadingDoctors,
     bool? loadingSlots,
+    bool? loadingAppointments,
     bool? booking,
     bool? booked,
+    List<PatientAppointmentModel>? patientAppointments,
     String? errorMessage,
+    String? appointmentsError,
     int? docexaUserMapId,
+    bool clearAppointmentsError = false,
     bool clearSelectedService = false,
     bool clearSelectedDoctor = false,
     bool clearSelectedSlot = false,
@@ -324,6 +412,7 @@ class AppointmentState extends Equatable {
       slots: slots ?? this.slots,
       rooms: rooms ?? this.rooms,
       selectedServices: selectedServices ?? this.selectedServices,
+      patientId: patientId ?? this.patientId,
       selectedService: clearSelectedService ? null : (selectedService ?? this.selectedService),
       selectedDoctor: clearSelectedDoctor ? null : (selectedDoctor ?? this.selectedDoctor),
       selectedSlot: clearSelectedSlot ? null : (selectedSlot ?? this.selectedSlot),
@@ -332,9 +421,13 @@ class AppointmentState extends Equatable {
       loadingServices: loadingServices ?? this.loadingServices,
       loadingDoctors: loadingDoctors ?? this.loadingDoctors,
       loadingSlots: loadingSlots ?? this.loadingSlots,
+      loadingAppointments: loadingAppointments ?? this.loadingAppointments,
       booking: booking ?? this.booking,
       booked: booked ?? this.booked,
+      patientAppointments: patientAppointments ?? this.patientAppointments,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      appointmentsError:
+          clearAppointmentsError ? null : (appointmentsError ?? this.appointmentsError),
       docexaUserMapId: docexaUserMapId ?? this.docexaUserMapId,
     );
   }
@@ -343,8 +436,10 @@ class AppointmentState extends Equatable {
   List<Object?> get props => [
         services, doctors, slots, rooms,
         selectedServices,
+        patientId,
         selectedService, selectedDoctor, selectedSlot, selectedRoom,
         selectedDate, loadingServices, loadingDoctors, loadingSlots,
-        booking, booked, errorMessage, docexaUserMapId,
+        loadingAppointments, patientAppointments,
+        booking, booked, errorMessage, appointmentsError, docexaUserMapId,
       ];
 }

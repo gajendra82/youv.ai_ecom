@@ -2,82 +2,87 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppColors {
-  // ── Luxury neutral palette (derived from reference) ───────────────────────
-  static const background = Color(0xFFF3ECE3); // warm porcelain
-  static const surface = Color(0xFFFFFFFF); // pure surface for material quality
-  static const surfaceMuted = Color(0xFFF8F2EA); // warm paper
+  // ── Brand palette ─────────────────────────────────────────────────────────
+  static const lightPink = Color(0xFFFDEDED);
+  static const primaryPink = Color(0xFFD79096);
+  static const darkRose = Color(0xFF7A3F47);
+  static const gold = Color(0xFFF5C36A);
+  static const bronze = Color(0xFFA6553F);
+  static const whiteOverlay = Color(0x99FFFFFF);
+  static const darkBgStart = Color(0xFF0F0A0A);
+  static const darkBgEnd = Color(0xFF241618);
 
-  // Accent is restrained: used for AI, CTAs, and “premium” highlights.
-  static const primary = Color(0xFF1E1D1B); // rich charcoal (Apple-like)
-  static const primaryDeep = Color(0xFF141312);
-  static const aiGold = Color(0xFFB79A5F); // muted gold accent
+  // ── Mapped tokens ─────────────────────────────────────────────────────────
+  static const primary = primaryPink;
+  static const primaryDeep = darkRose;
+  static const sidebar = darkRose;
 
-  // Warm neutrals for structure
-  static const border = Color(0xFFE6DDD2); // hairline on warm bg
-  static const hairline = Color(0xFFF0E8DE);
-  static const tint = Color(0xFFEEE6DD); // gentle selection tint
-  // Legacy soft-pink tokens remapped to neutrals (kept for compatibility)
-  static const pinkTint = Color(0xFFEEE6DD);
-  static const pinkLight = Color(0xFFF8F2EA);
-  static const pinkMedium = Color(0xFFB79A5F);
+  static const background = lightPink;
+  static const surface = Color(0xFFFFFFFF);
+  static const surfaceMuted = lightPink;
 
-  // Text
-  static const text = Color(0xFF1C1B1A);
-  static const subText = Color(0xFF6F6A65);
+  static const border = bronze;
+  static const hairline = Color(0x66A6553F);
+  static const tint = Color(0xFFF8E8EA);
+  static const hover = Color(0xFFF5E0E2);
 
-  // Semantic
-  static const success = Color(0xFF2F6E52);
-  static const danger = Color(0xFFB42318);
-  static const dark = Color(0xFF1C1B1A);
+  static const text = darkRose;
+  static const subText = Color(0xFF9B5A63);
+  static const dark = darkRose;
 
-  // ── Legacy aliases — every existing screen compiles unchanged ─────────────
-  static const darkMaroon = primaryDeep;
-  static const deepBrick = aiGold;
-  static const mediumRose = aiGold;
+  static const success = Color(0xFF5BA87A);
+  static const warning = gold;
+  static const danger = Color(0xFFC44D4D);
+  static const error = Color(0xFFC44D4D);
+  static const aiGold = gold;
+
+  // ── Legacy aliases ──────────────────────────────────────────────────────────
+  static const darkMaroon = darkRose;
+  static const deepBrick = bronze;
+  static const mediumRose = primaryPink;
   static const lightMauve = tint;
   static const mauveLight = tint;
-  static const accent = aiGold;
-  static const goldLight = Color(0xFFF4E8D3);
-  static const goldDark = aiGold;
+  static const accent = gold;
+  static const goldLight = Color(0xFFFBE8C3);
+  static const goldDark = gold;
   static const blueSoft = tint;
-  static const maroon = primary;
-  static const pink = aiGold;
+  static const maroon = darkRose;
+  static const pink = primaryPink;
   static const roseSoft = tint;
-  static const pinkSoft = tint;
+  static const pinkSoft = lightPink;
+  static const pinkTint = tint;
+  static const pinkLight = lightPink;
+  static const pinkMedium = primaryPink;
 
-  // ── Gradient stops ────────────────────────────────────────────────────────
+  // ── Gradients ─────────────────────────────────────────────────────────────
   static const gradientColors = [
-    Color(0xFF1E1D1B),
-    Color(0xFF1E1D1B),
-    Color(0xFF1E1D1B),
+    darkBgStart,
+    darkBgEnd,
+    darkRose,
   ];
 
-  // ── Brand gradient (kept for legacy code paths; intentionally subtle) ─────
   static const LinearGradient brandGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF1E1D1B), Color(0xFF1E1D1B)],
+    colors: [primaryPink, darkRose],
   );
 
-  // ── Hero gradient — charcoal with warm depth ──────────────────────────────
   static const LinearGradient heroBgGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF141312), Color(0xFF1E1D1B)],
+    colors: [darkBgStart, darkBgEnd],
   );
 
-  // ── AI / Gold gradient — restrained, premium ─────────────────────────────
   static const LinearGradient goldGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFD9C39A), Color(0xFFB79A5F)],
+    colors: [gold, bronze],
   );
 
-  // ── Soft card wash ────────────────────────────────────────────────────────
   static const LinearGradient softPinkGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFF8F2EA), Color(0xFFF3ECE3)],
+    colors: [lightPink, Color(0xFFFFFFFF)],
   );
 }
 
@@ -108,14 +113,14 @@ class YouvTheme extends ThemeExtension<YouvTheme> {
     hairlineBold: BorderSide(color: AppColors.border, width: 1),
     shadowSoft: [
       BoxShadow(
-        color: Color(0x12000000),
+        color: Color(0x1A7A3F47),
         blurRadius: 18,
         offset: Offset(0, 8),
       ),
     ],
     shadowLift: [
       BoxShadow(
-        color: Color(0x1A000000),
+        color: Color(0x287A3F47),
         blurRadius: 28,
         offset: Offset(0, 14),
       ),
@@ -153,8 +158,9 @@ class YouvTheme extends ThemeExtension<YouvTheme> {
   YouvTheme lerp(ThemeExtension<YouvTheme>? other, double t) {
     if (other is! YouvTheme) return this;
     return YouvTheme(
-      hairline: BorderSide.lerp(hairline, other.hairline, t)!,
-      hairlineBold: BorderSide.lerp(hairlineBold, other.hairlineBold, t)!,
+      hairline: BorderSide.lerp(hairline, other.hairline, t) ?? hairline,
+      hairlineBold:
+          BorderSide.lerp(hairlineBold, other.hairlineBold, t) ?? hairlineBold,
       shadowSoft: t < 0.5 ? shadowSoft : other.shadowSoft,
       shadowLift: t < 0.5 ? shadowLift : other.shadowLift,
       motionFast: t < 0.5 ? motionFast : other.motionFast,
@@ -219,17 +225,23 @@ class AppTheme {
       ),
     );
 
+    final colorScheme = ColorScheme.light(
+      primary: AppColors.primaryDeep,
+      onPrimary: Colors.white,
+      secondary: AppColors.gold,
+      onSecondary: AppColors.darkRose,
+      surface: AppColors.surface,
+      onSurface: AppColors.text,
+      error: AppColors.error,
+      onError: Colors.white,
+      outline: AppColors.border,
+    );
+
     return ThemeData(
       useMaterial3: true,
       visualDensity: VisualDensity.standard,
       scaffoldBackgroundColor: AppColors.background,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.aiGold,
-        primary: AppColors.primary,
-        secondary: AppColors.aiGold,
-        surface: AppColors.surface,
-        brightness: Brightness.light,
-      ),
+      colorScheme: colorScheme,
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.text,
@@ -254,12 +266,15 @@ class AppTheme {
         selectedColor: AppColors.tint,
         side: const BorderSide(color: AppColors.hairline, width: 1),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-        labelStyle:
-            GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
+        labelStyle: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: AppColors.text,
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: AppColors.primaryDeep,
           foregroundColor: Colors.white,
           textStyle:
               GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600),
@@ -270,8 +285,8 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          side: const BorderSide(color: AppColors.hairline, width: 1),
+          foregroundColor: AppColors.primaryDeep,
+          side: const BorderSide(color: AppColors.border, width: 1),
           textStyle:
               GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600),
           shape:
@@ -290,11 +305,27 @@ class AppTheme {
       dividerTheme:
           const DividerThemeData(color: AppColors.hairline, thickness: 1),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: AppColors.primaryDeep,
+        backgroundColor: AppColors.darkBgEnd,
         contentTextStyle:
             GoogleFonts.inter(color: Colors.white, fontSize: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         behavior: SnackBarBehavior.floating,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.surface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.primaryPink, width: 1.5),
+        ),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {

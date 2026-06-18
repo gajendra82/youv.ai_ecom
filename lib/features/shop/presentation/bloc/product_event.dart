@@ -32,3 +32,7 @@ final class ProductSearchChanged extends ProductEvent {
 final class ProductLoadMore extends ProductEvent {
   const ProductLoadMore();
 }
+
+final class ProductServicesLoadMore extends ProductEvent {
+  const ProductServicesLoadMore();
+}
