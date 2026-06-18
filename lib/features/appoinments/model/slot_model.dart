@@ -20,7 +20,9 @@ class SlotModel {
   bool get isOccupied => status == SlotStatus.occupied;
 
   factory SlotModel.fromJson(Map<String, dynamic> json) {
-    final rawStatus = (json['status'] as String? ?? '').toLowerCase();
+    final rawStatus =
+        (json['tag'] as String? ?? json['status'] as String? ?? '')
+            .toLowerCase();
     SlotStatus slotStatus;
     if (json['is_booked'] == true || rawStatus == 'booked') {
       slotStatus = SlotStatus.booked;
@@ -30,7 +32,8 @@ class SlotModel {
       slotStatus = SlotStatus.available;
     }
 
-    final time = json['time'] as String? ??
+    final time = json['slot'] as String? ??
+        json['time'] as String? ??
         json['slot_time'] as String? ??
         json['start_time'] as String? ??
         '';
@@ -40,7 +43,7 @@ class SlotModel {
       status: slotStatus,
       slotId: json['id']?.toString() ?? json['slot_id']?.toString() ?? '',
       startTime: json['start_time'] as String? ?? time,
-      endTime: json['end_time'] as String? ?? '',
+      endTime: json['end'] as String? ?? json['end_time'] as String? ?? '',
     );
   }
 }

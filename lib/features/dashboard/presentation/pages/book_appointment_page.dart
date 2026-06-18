@@ -5,7 +5,6 @@ import 'dart:async';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../appoinments/model/doctor_model.dart';
-import '../../../appoinments/model/room_model.dart';
 import '../../../appoinments/model/service_model.dart';
 import '../../../appoinments/model/slot_model.dart';
 import '../../../appoinments/presentation/cubit/appointment_cubit.dart';
@@ -117,10 +116,6 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
                       _sectionTitle('Specialist'),
                       const SizedBox(height: 12),
                       _SurfaceCard(child: _DoctorsSection(state: state)),
-                      const SizedBox(height: 18),
-                      _sectionTitle('Room'),
-                      const SizedBox(height: 12),
-                      _SurfaceCard(child: _RoomsSection(state: state)),
                       const SizedBox(height: 18),
                       _sectionTitle('Date'),
                       const SizedBox(height: 12),
@@ -704,14 +699,21 @@ class _ServiceCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 20,
-              backgroundColor: selected ? AppColors.tint : AppColors.surfaceMuted,
-              child: Text(
-                service.name.isNotEmpty ? service.name[0].toUpperCase() : 'S',
-                style: const TextStyle(
-                  color: AppColors.text,
-                  fontWeight: FontWeight.w700,
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                gradient: AppColors.softPinkGradient,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.hairline),
+              ),
+              child: Center(
+                child: Text(
+                  service.name.isNotEmpty ? service.name[0].toUpperCase() : 'S',
+                  style: const TextStyle(
+                    color: AppColors.text,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ),
@@ -722,43 +724,66 @@ class _ServiceCard extends StatelessWidget {
                 children: [
                   Text(
                     service.name,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.text,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      if (service.category.isNotEmpty)
+                        Flexible(
+                          child: Text(
+                            service.category,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.subText,
+                            ),
+                          ),
+                        ),
+                      if (service.category.isNotEmpty && service.duration > 0)
+                        const Text(' • ',
+                            style: TextStyle(color: AppColors.subText)),
+                      if (service.duration > 0)
+                        Text(
+                          '${service.duration} min',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.subText,
+                          ),
+                        ),
+                    ],
                   ),
                   if (service.description.isNotEmpty) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 6),
                     Text(
                       service.description,
-                      style: const TextStyle(fontSize: 12),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        color: AppColors.subText,
+                      ),
                     ),
                   ],
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (service.price != '0' && service.price.isNotEmpty)
-                  Text(
-                    '₹${service.price}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.text,
-                    ),
-                  ),
-                if (service.duration > 0)
-                  Text(
-                    '${service.duration} min',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.subText,
-                    ),
-                  ),
-              ],
-            ),
+            const SizedBox(width: 10),
+            if (selected)
+              const Icon(Icons.check_circle,
+                  color: AppColors.text, size: 20)
+            else
+              const Icon(Icons.circle_outlined,
+                  color: AppColors.hairline, size: 20),
           ],
         ),
       ),
@@ -872,60 +897,6 @@ class _DoctorCard extends StatelessWidget {
   }
 }
 
-// ── Rooms ─────────────────────────────────────────────────────────────────────
-
-class _RoomsSection extends StatelessWidget {
-  const _RoomsSection({required this.state});
-  final AppointmentState state;
-
-  @override
-  Widget build(BuildContext context) {
-    if (state.rooms.isEmpty) {
-      return const _EmptyCard(message: 'No rooms available.', onRetry: null);
-    }
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: state.rooms.map((room) {
-        final selected = state.selectedRoom?.id == room.id;
-        return GestureDetector(
-          onTap: () => context.read<AppointmentCubit>().selectRoom(room),
-          child: _RoomChip(room: room, selected: selected),
-        );
-      }).toList(),
-    );
-  }
-}
-
-class _RoomChip extends StatelessWidget {
-  const _RoomChip({required this.room, required this.selected});
-  final RoomModel room;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: selected ? AppColors.maroon : AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: selected ? AppColors.maroon : AppColors.border,
-          width: 0.8,
-        ),
-      ),
-      child: Text(
-        room.name,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: selected ? Colors.white : AppColors.text,
-        ),
-      ),
-    );
-  }
-}
-
 // ── Date Picker ───────────────────────────────────────────────────────────────
 
 class _DatePicker extends StatelessWidget {
@@ -1020,11 +991,9 @@ class _SlotsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (state.selectedDoctor == null || state.selectedRoom == null) {
+    if (state.selectedDoctor == null) {
       return _HintCard(
-        message: state.selectedDoctor == null
-            ? 'Select a doctor or therapist to see slots.'
-            : 'Select a room to see slots.',
+        message: 'Select a doctor or therapist to see slots.',
       );
     }
     if (state.loadingSlots) return const _LoadingCard();
@@ -1035,13 +1004,19 @@ class _SlotsSection extends StatelessWidget {
           final cubit = context.read<AppointmentCubit>();
           final s = cubit.state;
           final doc = s.selectedDoctor!;
+          final roomId =
+              (s.selectedRoom ?? (s.rooms.isNotEmpty ? s.rooms.first : null))
+                  ?.id;
+          if (roomId == null) return;
           final estId = doc.establishmentId != 0
               ? doc.establishmentId
               : context.read<AuthCubit>().state.docexaUserMapId;
           cubit.loadSlots(
-            establishmentId: estId,
+            patientId: int.tryParse(context.read<AuthCubit>().state.patientId) ?? 0,
+            docexaUserMapId: context.read<AuthCubit>().state.docexaUserMapId,
+            clinicId: estId,
+            serviceId: (s.selectedService ?? (s.selectedServices.isNotEmpty ? s.selectedServices.first : null))?.id ?? 0,
             doctorId: doc.id,
-            roomId: s.selectedRoom!.id,
             date: s.selectedDate,
           );
         },

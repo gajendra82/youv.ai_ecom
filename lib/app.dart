@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/network/api_client.dart';
 import 'core/theme/app_theme.dart';
+import 'features/address/presentation/cubit/address_cubit.dart';
 import 'features/appoinments/presentation/cubit/appointment_cubit.dart';
 import 'features/auth/presentation/bloc/auth_cubit.dart';
 import 'features/cart/presentation/bloc/cart_cubit.dart';
@@ -30,6 +31,7 @@ class YouvAiApp extends StatelessWidget {
         providers: [
           BlocProvider(create: (_) => AuthCubit(apiClient: apiClient)),  // login manager
           BlocProvider(create: (_) => CartCubit(apiClient: apiClient)),  // cart manager
+          BlocProvider(create: (_) => AddressCubit(apiClient: apiClient)),
           BlocProvider(create: (_) => AppointmentCubit(apiClient: apiClient)),  // appoinment manager
           BlocProvider(
             create: (context) => ProductBloc(context.read<ProductRepository>()),  // product manager  

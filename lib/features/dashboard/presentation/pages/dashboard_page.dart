@@ -8,13 +8,18 @@ import '../../../shop/data/models/product_model.dart';
 import '../../../shop/presentation/bloc/product_bloc.dart';
 import '../../../shop/presentation/pages/product_details_page.dart';
 import 'book_appointment_page.dart';
+import '../../skin_analysis_webview_page.dart';
+import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class DashboardPage extends StatefulWidget {  // data or state which changes over time are written inside the stateful widget
   const DashboardPage({
     super.key,
     this.onNavigateToShop,
+    this.onNavigateToAppointments,
   });
   final VoidCallback? onNavigateToShop;
+  final VoidCallback? onNavigateToAppointments;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();  // this is the home page of the app 
@@ -79,14 +84,26 @@ class _DashboardPageState extends State<DashboardPage> {
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                 child: _QuickActions(
                   onProducts: widget.onNavigateToShop,
-                  onAppointments: () => _book(context),
-                  onSkinAnalysis: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Skin analysis coming soon.'),
-                      ),
-                    );
-                  },
+                  onAppointments: widget.onNavigateToAppointments ?? () => _book(context),
+                  onSkinAnalysis: () async {
+                  const url = 'https://akumentis.youv.ai/';
+
+                  if (kIsWeb) {
+                  await launchUrl(
+                  Uri.parse(url),
+                  webOnlyWindowName: '_self',
+                );
+                } else {
+                if (!context.mounted) return;
+
+                Navigator.push(
+                context,
+                MaterialPageRoute(
+                builder: (_) => const SkinAnalysisWebViewPage(),
+              ),
+            );
+          }
+        },
                 ),
               ),
               const Padding(

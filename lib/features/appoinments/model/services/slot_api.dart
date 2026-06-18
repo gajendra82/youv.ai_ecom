@@ -7,33 +7,39 @@ class SlotApi {
 
   final ApiClient _apiClient;
 
-  /// GET {baseurl2}/api/v3/getAvaliableSlotsByRooms/{estId}/{doctorId}/{roomId}/{date}
+  /// POST astheticBaseUrl/api/v3/patient/appointments/available-slots
+  ///
+  /// Response shape:
+  /// { status, message, data: { ..., slots: [ {slot,end,tag,count}, ... ] } }
   Future<List<SlotModel>> getSlots({
-    required int establishmentId,
+    required int patientId,
+    required int docexaUserMapId,
+    required int clinicId,
+    required int serviceId,
     required int doctorId,
-    required int roomId,
     required DateTime date,
+    String? slotTime,
   }) async {
-    final dateStr = _formatDate(date);
-    final path =
-        '${ApiConstants.availableSlots}/$establishmentId/$doctorId/$roomId/$dateStr';
+    final body = <String, dynamic>{
+      'patient_id': patientId,
+      'docexa_user_map_id': docexaUserMapId,
+      'clinic_id': clinicId,
+      'service_id': serviceId,
+      'doctor_id': doctorId,
+      'appointment_date': _formatDate(date),
+      if (slotTime != null && slotTime.trim().isNotEmpty) 'slot_time': slotTime,
+    };
 
-    final response = await _apiClient.getAt(
-      ApiConstants.baseurl2,
-      path,
+    final response = await _apiClient.postAt(
+      ApiConstants.astheticBaseUrl,
+      ApiConstants.availableSlotsV2,
+      body: body,
       auth: true,
     );
 
     final data = response['data'];
-    final List<dynamic> raw;
-
-    if (data is List) {
-      raw = data;
-    } else if (data is Map<String, dynamic> && data['slots'] is List) {
-      raw = data['slots'] as List<dynamic>;
-    } else {
-      raw = [];
-    }
+    final raw =
+        (data is Map<String, dynamic> && data['slots'] is List) ? data['slots'] as List : const <dynamic>[];
 
     final now = DateTime.now();
     final isToday = date.year == now.year &&
