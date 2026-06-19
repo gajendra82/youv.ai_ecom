@@ -4,10 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../../core/constants/api_constants.dart';
-import '../../../../core/network/api_client.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../../core/payment/models/payment_checkout_request.dart';
+import '../../../auth/presentation/bloc/auth_cubit.dart';
+import '../../../payment/presentation/cubit/payment_cubit.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../address/data/models/address_model.dart';
+import '../../../address/presentation/cubit/address_cubit.dart';
+import '../../../address/presentation/widgets/add_address_sheet.dart';
 import '../../../cart/presentation/bloc/cart_cubit.dart';
+import '../../../transactions/presentation/cubit/transaction_cubit.dart';
 
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({super.key});
@@ -17,15 +23,107 @@ class CheckoutPage extends StatefulWidget {
 }
 
 class _CheckoutPageState extends State<CheckoutPage> {
-  final List<_Address> _addresses = [];
+  int _step = 0;
 
-  int _selectedAddressIndex = 0;
+  static const _paymentMethod = 'razorpay';
+  static const _paymentProvider = 'razorpay';
+  static const _paymentLabel = 'Razorpay';
+
+  String get _stepTitle => switch (_step) {
+        0 => 'Delivery Address',
+        1 => 'Payment Method',
+        _ => 'Review Order',
+      };
+
+  void _goToNextStep() {
+    if (_step == 0) {
+      final hasAddress =
+          context.read<AddressCubit>().state.selectedAddress != null;
+      if (!hasAddress) return;
+      setState(() => _step = 1);
+    } else if (_step == 1) {
+      setState(() => _step = 2);
+    }
+  }
+
+  void _goToPreviousStep() {
+    if (_step > 0) setState(() => _step--);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<AddressCubit>().loadAddresses();
+    });
+  }
+
+  Future<void> _openAddAddressSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const AddAddressSheet(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final total = context.select((CartCubit cubit) => cubit.state.orderTotal);
 
-    return Scaffold(
+    return BlocListener<PaymentCubit, PaymentState>(
+      listenWhen: (prev, curr) => prev.phase != curr.phase,
+      listener: (context, paymentState) {
+        if (paymentState.phase == PaymentPhase.success) {
+          final addr = context.read<AddressCubit>().state.selectedAddress;
+          if (addr == null) return;
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                paymentState.lastSuccess != null
+                    ? 'Payment successful! Order placed.'
+                    : 'Order placed successfully!',
+              ),
+              backgroundColor: AppColors.deepBrick,
+            ),
+          );
+
+          context.read<CartCubit>().clear();
+          context.read<TransactionCubit>().loadTransactions(
+                reason: 'checkout-success',
+              );
+          context.read<PaymentCubit>().reset();
+
+          Navigator.of(context).pushReplacement(
+            PageRouteBuilder(
+              pageBuilder: (ctx, a1, a2) => _OrderConfirmedPage(
+                total: total,
+                address: addr,
+              ),
+              transitionsBuilder: (ctx, anim, a2, child) =>
+                  FadeTransition(opacity: anim, child: child),
+              transitionDuration: const Duration(milliseconds: 400),
+            ),
+          );
+        } else if (paymentState.phase == PaymentPhase.failure) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                paymentState.error ?? 'Payment failed. Please try again.',
+              ),
+              backgroundColor: Colors.red.shade700,
+              action: SnackBarAction(
+                label: 'Retry',
+                textColor: Colors.white,
+                onPressed: () => _startPayment(context, total),
+              ),
+            ),
+          );
+        }
+      },
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
@@ -35,16 +133,22 @@ class _CheckoutPageState extends State<CheckoutPage> {
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.darkMaroon,
         elevation: 0,
+        leading: _step > 0
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: _goToPreviousStep,
+              )
+            : null,
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _CheckoutProgress(),
+          _CheckoutProgress(currentStep: _step),
           const SizedBox(height: 20),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
-              'Delivery Address',
+              _stepTitle,
               style: GoogleFonts.poppins(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -53,92 +157,208 @@ class _CheckoutPageState extends State<CheckoutPage> {
             ),
           ),
           const SizedBox(height: 14),
-Expanded(
-  child: _addresses.isEmpty
-      ? Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
+          Expanded(child: _buildStepContent(total)),
+          _buildBottomBar(total),
+        ],
+      ),
+      ),
+    );
+  }
 
-              Icon(
-                Icons.location_off_outlined,
-                size: 70,
-                color: AppColors.subText.withValues(alpha: 0.4),
-              ),
+  Widget _buildStepContent(double total) {
+    return switch (_step) {
+      0 => _buildAddressStep(),
+      1 => const _RazorpayPaymentStep(),
+      _ => _ConfirmStep(
+          total: total,
+          paymentLabel: _paymentLabel,
+        ),
+    };
+  }
 
-              const SizedBox(height: 16),
+  Widget _buildBottomBar(double total) {
+    return BlocBuilder<AddressCubit, AddressState>(
+      builder: (context, addressState) {
+        return BlocBuilder<PaymentCubit, PaymentState>(
+          builder: (context, paymentState) {
+            final canContinueAddress = addressState.addresses.isNotEmpty;
+            final isReviewStep = _step == 2;
+            final isProcessing = paymentState.isProcessing;
+            final canContinuePayment =
+                AppConfig.hasRazorpayKey && !isProcessing;
 
-              Text(
-                'No Address Added',
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.darkMaroon,
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: AppColors.brandGradient,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.deepBrick.withValues(alpha: 0.35),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
-              ),
-
-              const SizedBox(height: 8),
-
-              Text(
-                'Add a delivery address to continue checkout',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: AppColors.subText,
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              GestureDetector(
-                onTap: () async {
-
-                  final newAddr =
-                      await showModalBottomSheet<_Address>(
-                    context: context,
-                    isScrollControlled: true,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(58),
                     backgroundColor: Colors.transparent,
-                    builder: (_) => const _AddAddressSheet(),
-                  );
+                    shadowColor: Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  onPressed: switch (_step) {
+                    0 => canContinueAddress && !isProcessing
+                        ? _goToNextStep
+                        : null,
+                    1 => canContinuePayment ? _goToNextStep : null,
+                    _ => canContinueAddress && !isProcessing
+                        ? () => _startPayment(context, total)
+                        : null,
+                  },
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (isProcessing && isReviewStep) ...[
+                        const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ] else ...[
+                        Icon(
+                          isReviewStep
+                              ? Icons.lock_outline_rounded
+                              : Icons.arrow_forward_rounded,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Text(
+                        switch (_step) {
+                          0 => 'Continue to Payment',
+                          1 => 'Continue to Review',
+                          _ => 'Pay Now',
+                        },
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                      if (isReviewStep) ...[
+                        const SizedBox(width: 8),
+                        const Text(
+                          '•',
+                          style: TextStyle(fontSize: 16, color: Colors.white),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '₹ ${total.toStringAsFixed(0)}',
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
-                  if (newAddr != null) {
-                    setState(() {
-                      _addresses.add(newAddr);
-                      _selectedAddressIndex = 0;
-                    });
-                  }
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 22,
-                    vertical: 14,
+  Widget _buildAddressStep() {
+    return BlocBuilder<AddressCubit, AddressState>(
+      builder: (context, addressState) {
+        if (addressState.loading && addressState.addresses.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final addresses = addressState.addresses;
+        final selectedIndex = addressState.selectedIndex;
+
+        if (addresses.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.location_off_outlined,
+                  size: 70,
+                  color: AppColors.subText.withValues(alpha: 0.4),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'No Address Added',
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.darkMaroon,
                   ),
-                  decoration: BoxDecoration(
-                    gradient: AppColors.brandGradient,
-                    borderRadius: BorderRadius.circular(14),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  addressState.error ??
+                      'Add a delivery address to continue checkout',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: AppColors.subText,
                   ),
-                  child: Text(
-                    'Add Address',
-                    style: GoogleFonts.poppins(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
+                ),
+                const SizedBox(height: 24),
+                GestureDetector(
+                  onTap: addressState.saving
+                      ? null
+                      : () => _openAddAddressSheet(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: AppColors.brandGradient,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      addressState.saving ? 'Saving...' : 'Add Address',
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        )
-      : ListView(
+              ],
+            ),
+          );
+        }
+
+        return ListView(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           children: [
-                ..._addresses.asMap().entries.map((entry) {
-                  final i = entry.key;
-                  final addr = entry.value;
-                  final selected = i == _selectedAddressIndex;
-                  return GestureDetector(
-                    onTap: () => setState(() => _selectedAddressIndex = i),
-                    child: AnimatedContainer(
+            ...addresses.asMap().entries.map((entry) {
+              final i = entry.key;
+              final addr = entry.value;
+              final selected = i == selectedIndex;
+              return GestureDetector(
+                onTap: () =>
+                    context.read<AddressCubit>().selectAddress(i),
+                child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       margin: const EdgeInsets.only(bottom: 12),
                       padding: const EdgeInsets.all(16),
@@ -286,20 +506,9 @@ Expanded(
                 }),
                 // Add new address
                 GestureDetector(
-                  onTap: () async {
-                    final newAddr = await showModalBottomSheet<_Address>(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (_) => const _AddAddressSheet(),
-                    );
-                    if (newAddr != null) {
-                      setState(() {
-                        _addresses.add(newAddr);
-                        _selectedAddressIndex = _addresses.length - 1;
-                      });
-                    }
-                  },
+                  onTap: addressState.saving
+                      ? null
+                      : () => _openAddAddressSheet(context),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     decoration: BoxDecoration(
@@ -341,136 +550,50 @@ Expanded(
                 ),
                 const SizedBox(height: 16),
               ],
-            ),
-          ),
-
-          // ── Place order button ──
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: AppColors.brandGradient,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.deepBrick.withValues(alpha: 0.35),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(58),
-                  backgroundColor: Colors.transparent,
-                  shadowColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                onPressed: _addresses.isEmpty ? null : () => _placeOrder(context, total),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.lock_outline_rounded,
-                      size: 18,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Place Order',
-                      style: GoogleFonts.poppins(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      '•',
-                      style: TextStyle(fontSize: 16, color: Colors.white),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '₹ ${total.toStringAsFixed(0)}',
-                      style: GoogleFonts.poppins(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _placeOrder(BuildContext context, double total) async {
-    final addr = _addresses[_selectedAddressIndex];
-    final apiClient = context.read<ApiClient>();
-
-    try {
-      final json = await apiClient.post(
-        ApiConstants.checkout,
-        body: {
-          'payment': {
-            'method': 'card',
-            'provider': 'razorpay',
-            'amount': total,
+            );
           },
-          'shipping_address': {
-            'line1': addr.line1,
-            'city': addr.city,
-            'state': addr.state,
-            'zip': addr.pincode,
-            'country': 'India',
-          },
-        },
-      );
-
-      if (!context.mounted) return;
-
-      if (json['success'] == false) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text((json['msg'] as String?) ?? 'Checkout failed'),
-          ),
         );
-        return;
       }
-    } catch (e) {
-      if (!context.mounted) return;
+
+  Future<void> _startPayment(BuildContext context, double total) async {
+    final addr = context.read<AddressCubit>().state.selectedAddress;
+    if (addr == null) return;
+
+    if (!AppConfig.hasRazorpayKey) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Checkout error: $e')),
+        const SnackBar(
+          content: Text(
+            'Razorpay is not configured. Add RAZORPAY_KEY_ID to your .env file.',
+          ),
+        ),
       );
       return;
     }
 
-    if (!context.mounted) return;
-    context.read<CartCubit>().clear();
-    Navigator.of(context).pushReplacement(
-      PageRouteBuilder(
-        pageBuilder: (ctx, a1, a2) => _OrderConfirmedPage(
-          total: total,
-          address: _addresses[_selectedAddressIndex],
-        ),
-        transitionsBuilder: (ctx, anim, a2, child) =>
-            FadeTransition(opacity: anim, child: child),
-        transitionDuration: const Duration(milliseconds: 400),
-      ),
+    final auth = context.read<AuthCubit>().state;
+
+    final request = PaymentCheckoutRequest(
+      amountInRupees: total,
+      method: _paymentMethod,
+      provider: _paymentProvider,
+      customerName: auth.name,
+      customerEmail: auth.email,
+      customerPhone: auth.phone,
     );
+
+    await context.read<PaymentCubit>().payAndCheckout(
+          request: request,
+          address: addr,
+        );
   }
 }
 
 // ─── Checkout Progress ───────────────────────────────────────────────────────
 
 class _CheckoutProgress extends StatelessWidget {
-  const _CheckoutProgress();
+  const _CheckoutProgress({required this.currentStep});
+
+  final int currentStep;
 
   @override
   Widget build(BuildContext context) {
@@ -478,11 +601,26 @@ class _CheckoutProgress extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         children: [
-          _StepDot(number: 1, active: true, label: 'Address'),
-          _StepConnector(filled: false),
-          _StepDot(number: 2, active: false, label: 'Payment'),
-          _StepConnector(filled: false),
-          _StepDot(number: 3, active: false, label: 'Confirm'),
+          _StepDot(
+            number: 1,
+            active: currentStep == 0,
+            completed: currentStep > 0,
+            label: 'Address',
+          ),
+          _StepConnector(filled: currentStep > 0),
+          _StepDot(
+            number: 2,
+            active: currentStep == 1,
+            completed: currentStep > 1,
+            label: 'Payment',
+          ),
+          _StepConnector(filled: currentStep > 1),
+          _StepDot(
+            number: 3,
+            active: currentStep == 2,
+            completed: false,
+            label: 'Confirm',
+          ),
         ],
       ),
     );
@@ -493,23 +631,26 @@ class _StepDot extends StatelessWidget {
   const _StepDot({
     required this.number,
     required this.active,
+    required this.completed,
     required this.label,
   });
 
   final int number;
   final bool active;
+  final bool completed;
   final String label;
 
   @override
   Widget build(BuildContext context) {
+    final isHighlighted = active || completed;
     return Column(
       children: [
         Container(
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            gradient: active ? AppColors.brandGradient : null,
-            color: active ? null : AppColors.border,
+            gradient: isHighlighted ? AppColors.brandGradient : null,
+            color: isHighlighted ? null : AppColors.border,
             shape: BoxShape.circle,
             boxShadow: active
                 ? [
@@ -522,14 +663,16 @@ class _StepDot extends StatelessWidget {
                 : null,
           ),
           child: Center(
-            child: Text(
-              '$number',
-              style: GoogleFonts.poppins(
-                color: active ? Colors.white : AppColors.subText,
-                fontWeight: FontWeight.w700,
-                fontSize: 15,
-              ),
-            ),
+            child: completed && !active
+                ? const Icon(Icons.check_rounded, color: Colors.white, size: 18)
+                : Text(
+                    '$number',
+                    style: GoogleFonts.poppins(
+                      color: isHighlighted ? Colors.white : AppColors.subText,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
           ),
         ),
         const SizedBox(height: 4),
@@ -567,258 +710,259 @@ class _StepConnector extends StatelessWidget {
   }
 }
 
-// ─── Add Address Sheet ────────────────────────────────────────────────────────
+// ─── Payment Step (Razorpay only) ─────────────────────────────────────────────
 
-class _AddAddressSheet extends StatefulWidget {
-  const _AddAddressSheet();
-
-  @override
-  State<_AddAddressSheet> createState() => _AddAddressSheetState();
-}
-
-class _AddAddressSheetState extends State<_AddAddressSheet> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameC = TextEditingController();
-  final _line1C = TextEditingController();
-  final _cityC = TextEditingController();
-  final _stateC = TextEditingController();
-  final _pincodeC = TextEditingController();
-  final _phoneC = TextEditingController();
-  String _label = 'Home';
-
-  @override
-  void dispose() {
-    _nameC.dispose();
-    _line1C.dispose();
-    _cityC.dispose();
-    _stateC.dispose();
-    _pincodeC.dispose();
-    _phoneC.dispose();
-    super.dispose();
-  }
+class _RazorpayPaymentStep extends StatelessWidget {
+  const _RazorpayPaymentStep();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final hasKey = AppConfig.hasRazorpayKey;
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.mauveLight,
+                AppColors.mauveLight.withValues(alpha: 0.5),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.deepBrick, width: 1.5),
+          ),
+          child: Row(
             children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.hairline),
+                ),
+                child: const Icon(
+                  Icons.payment_rounded,
+                  color: AppColors.deepBrick,
                 ),
               ),
-              const SizedBox(height: 18),
-              Text(
-                'Add New Address',
-                style: GoogleFonts.poppins(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.darkMaroon,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: ['Home', 'Office', 'Other'].map((l) {
-                  final selected = _label == l;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: GestureDetector(
-                      onTap: () => setState(() => _label = l),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: selected ? AppColors.brandGradient : null,
-                          color: selected ? null : AppColors.mauveLight,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          l,
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: selected ? Colors.white : AppColors.deepBrick,
-                          ),
-                        ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Razorpay',
+                      style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        color: AppColors.text,
                       ),
                     ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-              _buildField(_nameC, 'Full Name', Icons.person_outline),
-              _buildField(_line1C, 'Address Line', Icons.location_on_outlined),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildField(_cityC, 'City', Icons.location_city_outlined),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildField(_stateC, 'State', Icons.map_outlined),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildField(
-                      _pincodeC,
-                      'Pincode',
-                      Icons.pin_drop_outlined,
-                      keyboard: TextInputType.number,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildField(
-                      _phoneC,
-                      'Phone',
-                      Icons.phone_outlined,
-                      keyboard: TextInputType.phone,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Container(
-                decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.deepBrick.withValues(alpha: 0.25),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Pay with UPI, cards, netbanking, or wallets',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: AppColors.subText,
+                      ),
                     ),
                   ],
                 ),
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                    backgroundColor: Colors.transparent,
-                    shadowColor: Colors.transparent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: () {
-                    if (_formKey.currentState!.validate()) {
-                      Navigator.of(context).pop(
-                        _Address(
-                          label: _label,
-                          name: _nameC.text.trim(),
-                          line1: _line1C.text.trim(),
-                          city: _cityC.text.trim(),
-                          state: _stateC.text.trim(),
-                          pincode: _pincodeC.text.trim(),
-                          phone: _phoneC.text.trim(),
-                        ),
-                      );
-                    }
-                  },
-                  child: Text(
-                    'Save Address',
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
+              ),
+              Container(
+                width: 22,
+                height: 22,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.deepBrick,
+                ),
+                child: const Icon(
+                  Icons.check_rounded,
+                  size: 14,
+                  color: Colors.white,
                 ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildField(
-    TextEditingController controller,
-    String label,
-    IconData icon, {
-    TextInputType keyboard = TextInputType.text,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: TextFormField(
-        controller: controller,
-        keyboardType: keyboard,
-        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: GoogleFonts.poppins(
-            fontSize: 13,
-            color: AppColors.subText,
+        if (!hasKey) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.orange.shade50,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.orange.shade200),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, color: Colors.orange.shade800, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Razorpay Key ID is missing. Add RAZORPAY_KEY_ID to your .env file and restart the app.',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: Colors.orange.shade900,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          prefixIcon: Icon(icon, size: 18, color: AppColors.mediumRose),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppColors.border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppColors.border),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide:
-                const BorderSide(color: AppColors.deepBrick, width: 1.5),
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 14,
-          ),
-        ),
-      ),
+        ],
+      ],
     );
   }
 }
 
-// ─── Address model ────────────────────────────────────────────────────────────
+// ─── Confirm Step ─────────────────────────────────────────────────────────────
 
-class _Address {
-  const _Address({
-    required this.label,
-    required this.name,
-    required this.line1,
-    required this.city,
-    required this.state,
-    required this.pincode,
-    required this.phone,
+class _ConfirmStep extends StatelessWidget {
+  const _ConfirmStep({
+    required this.total,
+    required this.paymentLabel,
   });
 
-  final String label;
-  final String name;
-  final String line1;
-  final String city;
-  final String state;
-  final String pincode;
-  final String phone;
+  final double total;
+  final String paymentLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final addr = context.watch<AddressCubit>().state.selectedAddress;
+    final cartItems = context.watch<CartCubit>().state.items;
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      children: [
+        _ReviewCard(
+          title: 'Deliver to',
+          child: addr == null
+              ? Text('No address selected', style: GoogleFonts.poppins())
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${addr.label} · ${addr.name}',
+                      style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      addr.formattedSingleLine,
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        color: AppColors.subText,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 12),
+        _ReviewCard(
+          title: 'Payment',
+          child: Text(
+            paymentLabel,
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _ReviewCard(
+          title: 'Order summary',
+          child: Column(
+            children: [
+              ...cartItems.map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${item.product.title} × ${item.quantity}',
+                          style: GoogleFonts.poppins(fontSize: 13),
+                        ),
+                      ),
+                      Text(
+                        '₹${(item.product.price * item.quantity).toStringAsFixed(0)}',
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Divider(height: 20),
+              Row(
+                children: [
+                  Text(
+                    'Total',
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '₹${total.toStringAsFixed(0)}',
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 18,
+                      color: AppColors.deepBrick,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+}
+
+class _ReviewCard extends StatelessWidget {
+  const _ReviewCard({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: GoogleFonts.poppins(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.subText,
+            ),
+          ),
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
+    );
+  }
 }
 
 // ─── Order Confirmed Page ─────────────────────────────────────────────────────
@@ -827,7 +971,7 @@ class _OrderConfirmedPage extends StatefulWidget {
   const _OrderConfirmedPage({required this.total, required this.address});
 
   final double total;
-  final _Address address;
+  final AddressModel address;
 
   @override
   State<_OrderConfirmedPage> createState() => _OrderConfirmedPageState();
