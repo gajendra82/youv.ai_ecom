@@ -13,9 +13,11 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> {
     on<ProductCategoryChanged>(_onProductCategoryChanged);
     on<ProductSearchChanged>(_onProductSearchChanged);
     on<ProductLoadMore>(_onProductLoadMore);
+    on<ProductServicesLoadMore>(_onServicesLoadMore);
   }
 
   static const int pageSize = 8;
+  static const int servicesPageSize = 4;
 
   final ProductRepository _repository;
 
@@ -25,15 +27,21 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> {
   ) async {
     emit(state.copyWith(status: ProductStatus.loading, errorMessage: null));
     try {
-      final products = await _repository.fetchProducts();
+      final catalog = await _repository.fetchProducts();
+      final products =
+          catalog.where((p) => p.isProduct).toList(growable: false);
+      final services =
+          catalog.where((p) => p.isService).toList(growable: false);
       final categories = _extractCategories(products);
       final next = state.copyWith(
         status: ProductStatus.success,
         allProducts: products,
+        allServices: services,
         categories: categories,
         selectedCategory: 'All',
         searchQuery: '',
         displayLimit: pageSize,
+        servicesDisplayLimit: servicesPageSize,
       );
       _emitVisible(emit, next);
     } catch (error) {
@@ -83,14 +91,33 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> {
     _emitVisible(emit, next.copyWith(isLoadingMore: false));
   }
 
+  Future<void> _onServicesLoadMore(
+    ProductServicesLoadMore event,
+    Emitter<ProductState> emit,
+  ) async {
+    if (!state.hasMoreServices || state.isLoadingMoreServices) return;
+
+    emit(state.copyWith(isLoadingMoreServices: true));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+
+    final nextLimit = state.servicesDisplayLimit + servicesPageSize;
+    final next = state.copyWith(servicesDisplayLimit: nextLimit);
+    _emitVisible(emit, next.copyWith(isLoadingMoreServices: false));
+  }
+
   void _emitVisible(Emitter<ProductState> emit, ProductState base) {
     final matching = _filterProducts(base);
     final visible = matching.take(base.displayLimit).toList(growable: false);
+    final visibleServices = base.allServices
+        .take(base.servicesDisplayLimit)
+        .toList(growable: false);
     emit(
       base.copyWith(
         visibleProducts: visible,
+        visibleServices: visibleServices,
         totalMatching: matching.length,
         hasMore: matching.length > base.displayLimit,
+        hasMoreServices: base.allServices.length > base.servicesDisplayLimit,
       ),
     );
   }

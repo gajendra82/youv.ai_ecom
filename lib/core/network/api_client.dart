@@ -54,6 +54,45 @@ class ApiClient {
   /// Build a URI against any explicit base URL (for APIs outside the default erp/api base).
   Uri _uriAt(String baseUrl, String path) => Uri.parse('$baseUrl$path');
 
+  /// GET against an explicit base URL, returning body + HTTP metadata for logging.
+  Future<({Map<String, dynamic> body, int statusCode, String url})> getAtWithMeta(
+    String baseUrl,
+    String path, {
+    bool auth = true,
+  }) async {
+    final uri = _uriAt(baseUrl, path);
+    try {
+      final response = await _client
+          .get(
+            uri,
+            headers: await _headers(auth: auth),
+          )
+          .timeout(const Duration(seconds: 20));
+      final body = _processResponse(response);
+      return (
+        body: body,
+        statusCode: response.statusCode,
+        url: uri.toString(),
+      );
+    } on ApiException {
+      rethrow;
+    } on SocketException {
+      throw const ApiException('Network error. Please check your connection.');
+    } on http.ClientException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('failed host lookup') ||
+          msg.contains('no address associated with hostname') ||
+          msg.contains('name or service not known')) {
+        throw const ApiException(
+          'Can’t reach the server. Check your internet or try again later.',
+        );
+      }
+      throw ApiException('Network error. Please try again.');
+    } on FormatException {
+      throw const ApiException('Invalid server response.');
+    }
+  }
+
   /// GET against an explicit base URL (e.g. astheticBaseUrl for /api/v3/ endpoints).
   Future<Map<String, dynamic>> getAt(
     String baseUrl,
@@ -195,7 +234,7 @@ class ApiClient {
       } catch (_) {
         message = 'Server error ($status)';
       }
-      throw ApiException(message);
+      throw ApiException(message, statusCode: status);
     }
 
     final decoded = jsonDecode(body);
@@ -208,9 +247,10 @@ class ApiClient {
 }
 
 class ApiException implements Exception {
-  const ApiException(this.message);
+  const ApiException(this.message, {this.statusCode});
 
   final String message;
+  final int? statusCode;
 
   @override
   String toString() => message;

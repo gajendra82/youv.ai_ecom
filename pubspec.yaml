@@ -39,6 +39,10 @@ dependencies:
   http: ^1.2.2
   google_fonts: ^6.2.1
   shared_preferences: ^2.3.4
+  webview_flutter: ^4.8.0
+  url_launcher: ^6.3.0
+  flutter_dotenv: ^5.2.1
+  razorpay_flutter: ^1.4.0
 
 dev_dependencies:
   flutter_test:
@@ -66,6 +70,7 @@ flutter:
     - assets/images/youvai_logo.png
     - assets/images/Before.png
     - assets/images/After.png
+    - .env
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -119,3 +124,4 @@ flutter_launcher_icons:
   linux:
     generate: true
     image_path: assets/images/youvai_logo.png
+
