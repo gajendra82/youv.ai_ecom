@@ -27,6 +27,9 @@ class ApiConstants {
   // Checkout
   static const String checkout = '/app/checkout';
 
+  // Razorpay order creation (backend-only secret; client receives order_id)
+  static const String razorpayCreateOrder = '/app/payments/razorpay/order';
+
   // Services & Packages  →  GET baseUrl/servicesPackages/{doctorId}/{patientId}
   static const String servicePackages = '/servicesPackages';
 
@@ -51,7 +54,10 @@ class ApiConstants {
   // Patient appointments list → GET astheticBaseUrl/api/v3/patient/appointments/{patientId}
   static const String patientAppointments = '/api/v3/patient/appointments';
 
-  // Addresses  →  GET/POST astheticBaseUrl/api/app/addresses
-  static const String addresses = '/api/app/addresses';
+  // Addresses  →  GET/POST baseUrl/app/addresses
+  static const String addresses = '/app/addresses';
+
+  // Transactions  →  GET baseUrl/app/transactions
+  static const String transactions = '/app/transactions';
 }
 

@@ -9,16 +9,15 @@ class AddressApi {
 
   final ApiClient _apiClient;
 
-  static const _base = ApiConstants.astheticBaseUrl;
   static const _path = ApiConstants.addresses;
 
-  String get _fullUrl => '$_base$_path';
+  String get _fullUrl => '${ApiConstants.baseUrl}$_path';
 
-  /// GET https://demo.youv.ai/api/app/addresses
+  /// GET https://demo.youv.ai/erp/api/app/addresses
   Future<List<AddressModel>> getAddresses() async {
     debugPrint('[AddressAPI] GET $_fullUrl');
 
-    final json = await _apiClient.getAt(_base, _path);
+    final json = await _apiClient.get(_path);
 
     if (json['success'] == false) {
       throw Exception(
@@ -43,14 +42,14 @@ class AddressApi {
     return addresses;
   }
 
-  /// POST https://demo.youv.ai/api/app/addresses
+  /// POST https://demo.youv.ai/erp/api/app/addresses
   Future<AddressModel> createAddress(AddressModel address) async {
     final body = address.toCreateJson();
 
     debugPrint('[AddressAPI] POST $_fullUrl');
     debugPrint('[AddressAPI] payload: $body');
 
-    final json = await _apiClient.postAt(_base, _path, body: body);
+    final json = await _apiClient.post(_path, body: body);
 
     final ok = json['success'] != false &&
         json['status'] != false &&

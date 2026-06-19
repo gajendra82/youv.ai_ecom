@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../address/presentation/cubit/address_cubit.dart';
+import '../../../transactions/presentation/cubit/transaction_cubit.dart';
 import '../../../appoinments/presentation/appointments_refresh.dart';
 import '../../../appoinments/presentation/cubit/appointment_cubit.dart';
 import '../../../appoinments/presentation/pages/appointments_page.dart';
@@ -79,6 +80,7 @@ class _HomeShellPageState extends State<HomeShellPage>
         if (!auth.isLoggedIn) {
           context.read<AppointmentCubit>().clearPatientAppointments();
           context.read<AddressCubit>().clearAddresses();
+          context.read<TransactionCubit>().clearTransactions();
         } else if (_index == HomeShellPage.appointmentsTabIndex &&
             auth.patientId.isNotEmpty) {
           _refreshAppointments(reason: 'auth-login');

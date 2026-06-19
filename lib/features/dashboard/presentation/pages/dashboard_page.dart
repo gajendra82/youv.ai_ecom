@@ -62,7 +62,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Ecom',
+                      'Hello User,',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: YouvText.display(context)
@@ -70,7 +70,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Youv.ai',
+                      'Welcome to your dashboard',
                       style: YouvText.meta(context)?.copyWith(
                         fontSize: 15,
                         fontWeight: FontWeight.w500,

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/youv_ui.dart';
 import '../../../address/presentation/pages/saved_addresses_page.dart';
+import '../../../transactions/presentation/pages/transaction_history_page.dart';
 import '../bloc/auth_cubit.dart';
 import 'login_page.dart';
 
@@ -1039,8 +1040,10 @@ class _AccountTab extends StatelessWidget {
             icon: Icons.receipt_long_outlined,
             label: 'Order History',
             onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Order history coming soon.')),
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const TransactionHistoryPage(),
+                ),
               );
             },
           ),

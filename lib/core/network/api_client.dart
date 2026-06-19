@@ -52,13 +52,7 @@ class ApiClient {
   Uri _uri(String path) => Uri.parse('${ApiConstants.baseUrl}$path');
 
   /// Build a URI against any explicit base URL (for APIs outside the default erp/api base).
-  Uri _uriAt(String baseUrl, String path) {
-    assert(
-      !path.contains('addresses') || !baseUrl.contains('/erp/'),
-      'Addresses must not use erp/api base URL',
-    );
-    return Uri.parse('$baseUrl$path');
-  }
+  Uri _uriAt(String baseUrl, String path) => Uri.parse('$baseUrl$path');
 
   /// GET against an explicit base URL, returning body + HTTP metadata for logging.
   Future<({Map<String, dynamic> body, int statusCode, String url})> getAtWithMeta(
