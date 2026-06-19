@@ -4,6 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/youv_ui.dart';
 import '../../../address/presentation/pages/saved_addresses_page.dart';
+import '../../../loyalty/data/models/loyalty_transaction_model.dart';
+import '../../../loyalty/presentation/cubit/loyalty_cubit.dart';
+import '../../../loyalty/presentation/loyalty_refresh.dart';
 import '../../../transactions/presentation/pages/transaction_history_page.dart';
 import '../bloc/auth_cubit.dart';
 import 'login_page.dart';
@@ -27,14 +30,17 @@ extension _ProfileText on BuildContext {
 }
 
 class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.isActive = true});
+
+  /// True when this tab is the visible child of [IndexedStack].
+  final bool isActive;
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AuthCubit, AuthState>(
       builder: (context, state) {
         if (!state.isLoggedIn) return _LoggedOutView();
-        return _LoggedInView(state: state);
+        return _LoggedInView(state: state, isActive: isActive);
       },
     );
   }
@@ -96,68 +102,58 @@ class _LoggedOutView extends StatelessWidget {
 // ─── Logged-In View ───────────────────────────────────────────────────────────
 
 class _LoggedInView extends StatefulWidget {
-  const _LoggedInView({required this.state});
+  const _LoggedInView({
+    required this.state,
+    required this.isActive,
+  });
 
   final AuthState state;
+  final bool isActive;
 
   @override
   State<_LoggedInView> createState() => _LoggedInViewState();
 }
 
+String _loyaltyTierLabel(int availablePoints) =>
+    availablePoints >= 2000 ? 'Gold' : 'Silver';
+
 class _LoggedInViewState extends State<_LoggedInView>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
-  // Mock loyalty data
-  static const int _totalPoints = 1240;
-  static const int _tierThreshold = 2000;
-  static const String _tier = 'Silver';
   static const int _redeemPoints = 100;
   int _redeemAmount = 0;
-
-  static const List<_PointTransaction> _history = [
-    _PointTransaction(
-      type: TransactionType.earned,
-      points: 200,
-      description: 'Order #ORD-2024-001 purchase',
-      date: '20 Apr 2026',
-    ),
-    _PointTransaction(
-      type: TransactionType.earned,
-      points: 350,
-      description: 'Appointment – Acne Consultation',
-      date: '15 Apr 2026',
-    ),
-    _PointTransaction(
-      type: TransactionType.deducted,
-      points: 150,
-      description: 'Redeemed on Order #ORD-2024-003',
-      date: '10 Apr 2026',
-    ),
-    _PointTransaction(
-      type: TransactionType.earned,
-      points: 500,
-      description: 'Welcome bonus',
-      date: '1 Apr 2026',
-    ),
-    _PointTransaction(
-      type: TransactionType.deducted,
-      points: 100,
-      description: 'Redeemed – Hair Care Kit',
-      date: '28 Mar 2026',
-    ),
-    _PointTransaction(
-      type: TransactionType.earned,
-      points: 440,
-      description: 'Referral reward – Priya K.',
-      date: '20 Mar 2026',
-    ),
-  ];
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    if (widget.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _onBecameVisible(reason: 'initial-active'),
+      );
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _LoggedInView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _onBecameVisible(reason: 'tab-visible'),
+      );
+    }
+    if (widget.state.patientId != oldWidget.state.patientId &&
+        widget.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _onBecameVisible(reason: 'patient-changed'),
+      );
+    }
+  }
+
+  void _onBecameVisible({required String reason}) {
+    if (!mounted || !widget.isActive) return;
+    refreshLoyaltyIfAuthenticated(context, reason: reason);
   }
 
   @override
@@ -204,122 +200,150 @@ class _LoggedInViewState extends State<_LoggedInView>
               ),
             ),
             SliverToBoxAdapter(
-              child: Column(
-                children: [
-                // ── Avatar card ──
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: _ProfileCard(
-                    state: widget.state,
-                    tier: _tier,
-                    onEdit: () => _showEditProfileSheet(
-                      context,
-                      state: widget.state,
-                    ),
-                  ),
-                ),
+              child: BlocBuilder<LoyaltyCubit, LoyaltyState>(
+                builder: (context, loyaltyState) {
+                  final tier = loyaltyState.points != null
+                      ? _loyaltyTierLabel(loyaltyState.points!.availablePoints)
+                      : 'Member';
 
-                const SizedBox(height: 20),
-
-                // ── Loyalty Card ──
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: _LoyaltyCard(
-                    points: _totalPoints,
-                    tier: _tier,
-                    threshold: _tierThreshold,
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // ── Redeem points ──
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: _RedeemSection(
-                    availablePoints: _totalPoints,
-                    redeemPoints: _redeemPoints,
-                    redeemAmount: _redeemAmount,
-                    onRedeem: (pts) {
-                      setState(() => _redeemAmount = pts);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            pts > 0
-                                ? 'Redeeming $pts pts = ₹${pts ~/ 10} off at checkout'
-                                : 'Redemption cleared',
-                          ),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // ── Tabs: History / Account ──
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Container(
-                    decoration: YouvSurfaces.inset(radius: YouvRadii.m),
-                    child: TabBar(
-                      controller: _tabController,
-                      onTap: (_) => setState(() {}),
-                      indicator: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(YouvRadii.m),
-                      ),
-                      indicatorSize: TabBarIndicatorSize.tab,
-                      dividerColor: Colors.transparent,
-                      labelColor: Colors.white,
-                      unselectedLabelColor: AppColors.subText,
-                      labelStyle: context.pt(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                      unselectedLabelStyle: context.pt(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                      tabs: const [
-                        Tab(text: 'Points History'),
-                        Tab(text: 'Account'),
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                AnimatedBuilder(
-                  animation: _tabController,
-                  builder: (context, child) => _tabController.index == 0
-                      ? _PointsHistoryTab(history: _history)
-                      : _AccountTab(
+                  return Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                        child: _ProfileCard(
                           state: widget.state,
-                          onEditProfile: () => _showEditProfileSheet(
+                          tier: tier,
+                          onEdit: () => _showEditProfileSheet(
                             context,
                             state: widget.state,
-                          ),
-                          onOpenSettings: () => _showSettingsSheet(
-                            context,
-                            state: widget.state,
-                            onEditProfile: () => _showEditProfileSheet(
-                              context,
-                              state: widget.state,
-                            ),
                           ),
                         ),
-                ),
-
-                const SizedBox(height: 40),
-              ],
+                      ),
+                      const SizedBox(height: 20),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: _buildLoyaltySection(loyaltyState),
+                      ),
+                      const SizedBox(height: 20),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: _RedeemSection(
+                          availablePoints:
+                              loyaltyState.points?.availablePoints ?? 0,
+                          redeemPoints: _redeemPoints,
+                          redeemAmount: _redeemAmount,
+                          onRedeem: (pts) {
+                            setState(() => _redeemAmount = pts);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  pts > 0
+                                      ? 'Redeeming $pts pts = ₹${pts ~/ 10} off at checkout'
+                                      : 'Redemption cleared',
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Container(
+                          decoration: YouvSurfaces.inset(radius: YouvRadii.m),
+                          child: TabBar(
+                            controller: _tabController,
+                            onTap: (_) => setState(() {}),
+                            indicator: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(YouvRadii.m),
+                            ),
+                            indicatorSize: TabBarIndicatorSize.tab,
+                            dividerColor: Colors.transparent,
+                            labelColor: Colors.white,
+                            unselectedLabelColor: AppColors.subText,
+                            labelStyle: context.pt(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                            unselectedLabelStyle: context.pt(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                            tabs: const [
+                              Tab(text: 'Points History'),
+                              Tab(text: 'Account'),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      AnimatedBuilder(
+                        animation: _tabController,
+                        builder: (context, child) => _tabController.index == 0
+                            ? _PointsHistoryTab(
+                                transactions: loyaltyState
+                                        .points?.recentTransactions ??
+                                    const [],
+                                loading: loyaltyState.loading,
+                              )
+                            : _AccountTab(
+                                state: widget.state,
+                                onEditProfile: () => _showEditProfileSheet(
+                                  context,
+                                  state: widget.state,
+                                ),
+                                onOpenSettings: () => _showSettingsSheet(
+                                  context,
+                                  state: widget.state,
+                                  onEditProfile: () => _showEditProfileSheet(
+                                    context,
+                                    state: widget.state,
+                                  ),
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 40),
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _buildLoyaltySection(LoyaltyState loyaltyState) {
+    if (loyaltyState.loading && loyaltyState.points == null) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 36),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (loyaltyState.error != null && loyaltyState.points == null) {
+      return _LoyaltyErrorCard(
+        message: loyaltyState.error!,
+        onRetry: () => _onBecameVisible(reason: 'retry'),
+      );
+    }
+
+    final loyalty = loyaltyState.points;
+    if (loyalty == null) {
+      return _LoyaltyErrorCard(
+        message: 'Loyalty data is unavailable.',
+        onRetry: () => _onBecameVisible(reason: 'retry-empty'),
+      );
+    }
+
+    return _LoyaltyCard(
+      availablePoints: loyalty.availablePoints,
+      totalPoints: loyalty.totalPoints,
+      pendingRequestPoints: loyalty.pendingRequestPoints,
+      tier: _loyaltyTierLabel(loyalty.availablePoints),
     );
   }
 }
@@ -443,20 +467,19 @@ class _ProfileCard extends StatelessWidget {
 
 class _LoyaltyCard extends StatelessWidget {
   const _LoyaltyCard({
-    required this.points,
+    required this.availablePoints,
+    required this.totalPoints,
+    required this.pendingRequestPoints,
     required this.tier,
-    required this.threshold,
   });
 
-  final int points;
+  final int availablePoints;
+  final int totalPoints;
+  final int pendingRequestPoints;
   final String tier;
-  final int threshold;
 
   @override
   Widget build(BuildContext context) {
-    final progress = (points / threshold).clamp(0.0, 1.0);
-    final remaining = threshold - points;
-
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
@@ -524,7 +547,7 @@ class _LoyaltyCard extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Text(
-            points.toString(),
+            availablePoints.toString(),
             style: context.pt(
               fontSize: 44,
               fontWeight: FontWeight.w800,
@@ -533,80 +556,65 @@ class _LoyaltyCard extends StatelessWidget {
             ),
           ),
           Text(
-            'loyalty points',
+            'available points',
             style: context.pt(
               fontSize: 13,
               color: Colors.white.withValues(alpha: 0.75),
             ),
           ),
-          const SizedBox(height: 20),
-          // Progress to next tier
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Progress to Gold',
-                    style: context.pt(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white.withValues(alpha: 0.85),
-                    ),
-                  ),
-                  Text(
-                    '$remaining pts to go',
-                    style: context.pt(
-                      fontSize: 11,
-                      color: Colors.white.withValues(alpha: 0.7),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Stack(
-                children: [
-                  Container(
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                  FractionallySizedBox(
-                    widthFactor: progress,
-                    child: Container(
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFD700),
-                        borderRadius: BorderRadius.circular(4),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.amber.withValues(alpha: 0.6),
-                            blurRadius: 6,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
           const SizedBox(height: 18),
           Row(
             children: [
               _LoyaltyStatChip(
-                icon: Icons.add_circle_outline,
-                label: '10 pts / ₹100 spent',
+                icon: Icons.savings_outlined,
+                label: 'Total: $totalPoints',
               ),
               const SizedBox(width: 10),
               _LoyaltyStatChip(
-                icon: Icons.redeem_outlined,
-                label: '₹1 / 10 pts',
+                icon: Icons.hourglass_empty_rounded,
+                label: 'Pending: $pendingRequestPoints',
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoyaltyErrorCard extends StatelessWidget {
+  const _LoyaltyErrorCard({
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: YouvSurfaces.card(
+        border: const BorderSide(color: AppColors.hairline),
+        shadows: context.youv.shadowSoft,
+      ),
+      child: Column(
+        children: [
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: context.pt(
+              fontSize: 13,
+              color: AppColors.subText,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: onRetry,
+            child: const Text('Retry'),
           ),
         ],
       ),
@@ -858,9 +866,13 @@ class _RedeemChip extends StatelessWidget {
 // ─── Points History Tab ───────────────────────────────────────────────────────
 
 class _PointsHistoryTab extends StatelessWidget {
-  const _PointsHistoryTab({required this.history});
+  const _PointsHistoryTab({
+    required this.transactions,
+    required this.loading,
+  });
 
-  final List<_PointTransaction> history;
+  final List<LoyaltyTransactionModel> transactions;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -881,39 +893,77 @@ class _PointsHistoryTab extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceMuted,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '${history.length} entries',
-                      style: context.pt(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.subText,
+                  if (loading)
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${transactions.length} entries',
+                        style: context.pt(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.subText,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
             const Divider(height: 1),
-            ...history.asMap().entries.map((entry) {
-              final i = entry.key;
-              final tx = entry.value;
-              return Column(
-                children: [
-                  _TransactionRow(transaction: tx),
-                  if (i < history.length - 1)
-                    const Divider(height: 1, indent: 18, endIndent: 18),
-                ],
-              );
-            }),
+            if (transactions.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 28, 18, 28),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.history_rounded,
+                      size: 36,
+                      color: AppColors.subText.withValues(alpha: 0.6),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'No points history yet',
+                      style: YouvText.subtitle(context)?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Your earned and redeemed points will appear here.',
+                      textAlign: TextAlign.center,
+                      style: context.pt(
+                        fontSize: 12,
+                        color: AppColors.subText,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ...transactions.asMap().entries.map((entry) {
+                final i = entry.key;
+                final tx = entry.value;
+                return Column(
+                  children: [
+                    _TransactionRow(transaction: tx),
+                    if (i < transactions.length - 1)
+                      const Divider(height: 1, indent: 18, endIndent: 18),
+                  ],
+                );
+              }),
             const SizedBox(height: 8),
           ],
         ),
@@ -925,11 +975,11 @@ class _PointsHistoryTab extends StatelessWidget {
 class _TransactionRow extends StatelessWidget {
   const _TransactionRow({required this.transaction});
 
-  final _PointTransaction transaction;
+  final LoyaltyTransactionModel transaction;
 
   @override
   Widget build(BuildContext context) {
-    final isEarned = transaction.type == TransactionType.earned;
+    final isEarned = transaction.isEarned;
     final color = isEarned ? AppColors.success : AppColors.primary;
     final bgColor =
         isEarned ? AppColors.success.withValues(alpha: 0.10) : AppColors.surfaceMuted;
@@ -1571,22 +1621,4 @@ class _SettingsTile extends StatelessWidget {
       ),
     );
   }
-}
-
-// ─── Data models ─────────────────────────────────────────────────────────────
-
-enum TransactionType { earned, deducted }
-
-class _PointTransaction {
-  const _PointTransaction({
-    required this.type,
-    required this.points,
-    required this.description,
-    required this.date,
-  });
-
-  final TransactionType type;
-  final int points;
-  final String description;
-  final String date;
 }

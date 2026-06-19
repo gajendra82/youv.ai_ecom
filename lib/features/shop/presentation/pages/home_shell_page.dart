@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../address/presentation/cubit/address_cubit.dart';
+import '../../../loyalty/presentation/cubit/loyalty_cubit.dart';
+import '../../../loyalty/presentation/loyalty_refresh.dart';
 import '../../../transactions/presentation/cubit/transaction_cubit.dart';
 import '../../../appoinments/presentation/appointments_refresh.dart';
 import '../../../appoinments/presentation/cubit/appointment_cubit.dart';
@@ -19,6 +21,7 @@ class HomeShellPage extends StatefulWidget {
   const HomeShellPage({super.key});
 
   static const int appointmentsTabIndex = 3;
+  static const int profileTabIndex = 4;
 
   @override
   State<HomeShellPage> createState() => _HomeShellPageState();
@@ -43,11 +46,19 @@ class _HomeShellPageState extends State<HomeShellPage>
     refreshAppointmentsIfAuthenticated(context, reason: reason);
   }
 
+  void _refreshLoyalty({required String reason}) {
+    if (!mounted) return;
+    refreshLoyaltyIfAuthenticated(context, reason: reason);
+  }
+
   void _onDestinationSelected(int index, {String? refreshReason}) {
     if (index == HomeShellPage.appointmentsTabIndex) {
       _refreshAppointments(
         reason: refreshReason ?? 'bottom-nav',
       );
+    }
+    if (index == HomeShellPage.profileTabIndex) {
+      _refreshLoyalty(reason: refreshReason ?? 'bottom-nav');
     }
 
     if (_index != index) {
@@ -81,9 +92,13 @@ class _HomeShellPageState extends State<HomeShellPage>
           context.read<AppointmentCubit>().clearPatientAppointments();
           context.read<AddressCubit>().clearAddresses();
           context.read<TransactionCubit>().clearTransactions();
+          context.read<LoyaltyCubit>().clearLoyaltyPoints();
         } else if (_index == HomeShellPage.appointmentsTabIndex &&
             auth.patientId.isNotEmpty) {
           _refreshAppointments(reason: 'auth-login');
+        } else if (_index == HomeShellPage.profileTabIndex &&
+            auth.patientId.isNotEmpty) {
+          _refreshLoyalty(reason: 'auth-login');
         }
       },
       child: Scaffold(
@@ -101,7 +116,9 @@ class _HomeShellPageState extends State<HomeShellPage>
             AppointmentsPage(
               isActive: _index == HomeShellPage.appointmentsTabIndex,
             ),
-            const ProfilePage(),
+            ProfilePage(
+              isActive: _index == HomeShellPage.profileTabIndex,
+            ),
           ],
         ),
         bottomNavigationBar: _PremiumNavBar(

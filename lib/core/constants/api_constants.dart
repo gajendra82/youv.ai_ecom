@@ -59,5 +59,8 @@ class ApiConstants {
 
   // Transactions  →  GET baseUrl/app/transactions
   static const String transactions = '/app/transactions';
+
+
+  static const String loyaltyPoints = '/api/loyalty/points';
 }
 
