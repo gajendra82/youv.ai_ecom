@@ -13,6 +13,7 @@ import 'features/payment/presentation/cubit/payment_cubit.dart';
 import 'features/shop/data/repositories/product_repository.dart';
 import 'features/shop/presentation/bloc/product_bloc.dart';
 import 'features/shop/presentation/pages/home_shell_page.dart';
+import 'features/transactions/presentation/cubit/order_cubit.dart';
 import 'features/transactions/presentation/cubit/transaction_cubit.dart';
 
 class YouvAiApp extends StatelessWidget {
@@ -37,6 +38,7 @@ class YouvAiApp extends StatelessWidget {
           BlocProvider(create: (_) => CartCubit(apiClient: apiClient)),  // cart manager
           BlocProvider(create: (_) => AddressCubit(apiClient: apiClient)),
           BlocProvider(create: (_) => TransactionCubit(apiClient: apiClient)),
+          BlocProvider(create: (_) => OrderCubit(apiClient: apiClient)),
           BlocProvider(create: (_) => LoyaltyCubit(apiClient: apiClient)),
           BlocProvider(
             create: (_) => PaymentCubit(

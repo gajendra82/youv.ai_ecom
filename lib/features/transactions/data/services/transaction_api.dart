@@ -41,34 +41,54 @@ class TransactionApi {
       }
 
       final data = json['data'];
-      if (data is! Map<String, dynamic>) {
+      if (data is! Map) {
+        // Some APIs return a bare list of transactions.
+        if (data is List) {
+          final transactions = data
+              .whereType<Map>()
+              .map((e) =>
+                  TransactionModel.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+          debugPrint(
+            '[TransactionAPI] success: ${transactions.length} transaction(s) (list)',
+          );
+          return TransactionsResult(transactions: transactions);
+        }
         debugPrint('[TransactionAPI] unexpected data format: $data');
         return const TransactionsResult(transactions: []);
       }
 
-      final rawTransactions = data['transactions'];
+      final dataMap = Map<String, dynamic>.from(data);
+
+      final rawTransactions = dataMap['transactions'] ??
+          dataMap['orders'] ??
+          dataMap['data'];
       final transactions = rawTransactions is List
           ? rawTransactions
-              .whereType<Map<String, dynamic>>()
-              .map(TransactionModel.fromJson)
+              .whereType<Map>()
+              .map((e) =>
+                  TransactionModel.fromJson(Map<String, dynamic>.from(e)))
               .toList()
           : <TransactionModel>[];
 
       TransactionCustomerModel? customer;
-      final rawCustomer = data['customer'];
-      if (rawCustomer is Map<String, dynamic>) {
-        customer = TransactionCustomerModel.fromJson(rawCustomer);
+      final rawCustomer = dataMap['customer'];
+      if (rawCustomer is Map) {
+        customer = TransactionCustomerModel.fromJson(
+          Map<String, dynamic>.from(rawCustomer),
+        );
       }
 
-      final pagination = data['pagination'];
-      if (pagination is Map<String, dynamic>) {
+      final pagination = dataMap['pagination'];
+      if (pagination is Map) {
+        final pageMap = Map<String, dynamic>.from(pagination);
         final parsed = TransactionsResult(
           customer: customer,
           transactions: transactions,
-          currentPage: _parseInt(pagination['current_page'], fallback: page),
-          perPage: _parseInt(pagination['per_page'], fallback: 15),
-          total: _parseInt(pagination['total']),
-          lastPage: _parseInt(pagination['last_page'], fallback: 1),
+          currentPage: _parseInt(pageMap['current_page'], fallback: page),
+          perPage: _parseInt(pageMap['per_page'], fallback: 15),
+          total: _parseInt(pageMap['total']),
+          lastPage: _parseInt(pageMap['last_page'], fallback: 1),
         );
         debugPrint(
           '[TransactionAPI] success: ${transactions.length} transaction(s), '

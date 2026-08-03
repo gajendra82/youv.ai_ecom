@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/cart_icon_button.dart';
 import '../../../../core/ui/youv_ui.dart';
+import '../../../cart/presentation/bloc/cart_cubit.dart';
 import '../../data/models/product_model.dart';
 import '../bloc/product_bloc.dart';
 import 'product_details_page.dart';
@@ -86,6 +88,10 @@ class _ShopPageState extends State<ShopPage> {
                 elevation: 0,
                 scrolledUnderElevation: 0,
                 toolbarHeight: 108,
+                actions: const [
+                  CartIconButton(),
+                  SizedBox(width: 8),
+                ],
                 title: Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Column(
@@ -369,39 +375,8 @@ class _ProductShowcaseRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Container(
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(YouvRadii.m),
-                  ),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(YouvRadii.m),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              ProductDetailsPage(product: product),
-                        ),
-                      ),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: Center(
-                          child: Text(
-                            'View',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                const SizedBox(width: 8),
+                _AddToCartSideButton(product: product),
               ],
             ),
           ],
@@ -430,6 +405,94 @@ class _ProductShowcaseRow extends StatelessWidget {
                 ],
         ),
       ),
+    );
+  }
+}
+
+class _AddToCartSideButton extends StatelessWidget {
+  const _AddToCartSideButton({required this.product});
+
+  final ProductModel product;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<CartCubit, CartState>(
+      buildWhen: (prev, curr) {
+        final wasIn = prev.items.any((i) => i.product.id == product.id);
+        final isIn = curr.items.any((i) => i.product.id == product.id);
+        return wasIn != isIn || prev.loading != curr.loading;
+      },
+      builder: (context, state) {
+        final inCart = state.items.any((i) => i.product.id == product.id);
+        final busy = state.loading;
+
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          height: 42,
+          decoration: BoxDecoration(
+            color: inCart ? AppColors.success : AppColors.primary,
+            borderRadius: BorderRadius.circular(YouvRadii.m),
+            border: inCart
+                ? Border.all(color: AppColors.success.withValues(alpha: 0.2))
+                : null,
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(YouvRadii.m),
+              onTap: busy
+                  ? null
+                  : () async {
+                      if (inCart) {
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(
+                              content: Text('Already in cart'),
+                              duration: Duration(seconds: 1),
+                            ),
+                          );
+                        return;
+                      }
+                      await context.read<CartCubit>().addProduct(product);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text('${product.shortTitle} added to cart'),
+                            duration: const Duration(seconds: 1),
+                          ),
+                        );
+                    },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      inCart
+                          ? Icons.check_rounded
+                          : Icons.add_shopping_cart_rounded,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      inCart ? 'Added' : 'Add',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

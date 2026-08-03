@@ -16,23 +16,38 @@ class AddAddressSheet extends StatefulWidget {
 class _AddAddressSheetState extends State<AddAddressSheet> {
   final _formKey = GlobalKey<FormState>();
   final _nameC = TextEditingController();
+  final _mobileC = TextEditingController();
   final _line1C = TextEditingController();
   final _line2C = TextEditingController();
+  final _landmarkC = TextEditingController();
   final _cityC = TextEditingController();
   final _stateC = TextEditingController();
-  final _pincodeC = TextEditingController();
-  final _phoneC = TextEditingController();
-  String _label = 'Home';
+  final _zipC = TextEditingController();
+  String _label = 'home';
+  bool _isDefault = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final addresses = context.read<AddressCubit>().state.addresses;
+      if (addresses.isEmpty) {
+        setState(() => _isDefault = true);
+      }
+    });
+  }
 
   @override
   void dispose() {
     _nameC.dispose();
+    _mobileC.dispose();
     _line1C.dispose();
     _line2C.dispose();
+    _landmarkC.dispose();
     _cityC.dispose();
     _stateC.dispose();
-    _pincodeC.dispose();
-    _phoneC.dispose();
+    _zipC.dispose();
     super.dispose();
   }
 
@@ -77,8 +92,10 @@ class _AddAddressSheetState extends State<AddAddressSheet> {
               ),
               const SizedBox(height: 14),
               Row(
-                children: ['Home', 'Office', 'Other'].map((l) {
+                children: ['home', 'office', 'other'].map((l) {
                   final selected = _label == l;
+                  final title =
+                      '${l[0].toUpperCase()}${l.substring(1)}';
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: GestureDetector(
@@ -95,7 +112,7 @@ class _AddAddressSheetState extends State<AddAddressSheet> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          l,
+                          title,
                           style: GoogleFonts.poppins(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -111,6 +128,12 @@ class _AddAddressSheetState extends State<AddAddressSheet> {
               const SizedBox(height: 14),
               _buildField(_nameC, 'Full Name', Icons.person_outline),
               _buildField(
+                _mobileC,
+                'Mobile',
+                Icons.phone_outlined,
+                keyboard: TextInputType.phone,
+              ),
+              _buildField(
                 _line1C,
                 'Address Line 1',
                 Icons.location_on_outlined,
@@ -121,11 +144,20 @@ class _AddAddressSheetState extends State<AddAddressSheet> {
                 Icons.home_outlined,
                 required: false,
               ),
+              _buildField(
+                _landmarkC,
+                'Landmark (optional)',
+                Icons.place_outlined,
+                required: false,
+              ),
               Row(
                 children: [
                   Expanded(
-                    child:
-                        _buildField(_cityC, 'City', Icons.location_city_outlined),
+                    child: _buildField(
+                      _cityC,
+                      'City',
+                      Icons.location_city_outlined,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -137,22 +169,64 @@ class _AddAddressSheetState extends State<AddAddressSheet> {
                 children: [
                   Expanded(
                     child: _buildField(
-                      _pincodeC,
-                      'Pincode',
+                      _zipC,
+                      'Zip Code',
                       Icons.pin_drop_outlined,
                       keyboard: TextInputType.number,
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _buildField(
-                      _phoneC,
-                      'Phone',
-                      Icons.phone_outlined,
-                      keyboard: TextInputType.phone,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: 'Country',
+                          labelStyle: GoogleFonts.poppins(
+                            fontSize: 13,
+                            color: AppColors.subText,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.public_outlined,
+                            size: 18,
+                            color: AppColors.mediumRose,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide:
+                                const BorderSide(color: AppColors.border),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide:
+                                const BorderSide(color: AppColors.border),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 14,
+                          ),
+                        ),
+                        child: Text(
+                          'India',
+                          style: GoogleFonts.poppins(fontSize: 14),
+                        ),
+                      ),
                     ),
                   ),
                 ],
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'Set as default address',
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                value: _isDefault,
+                activeColor: AppColors.deepBrick,
+                onChanged: (v) => setState(() => _isDefault = v),
               ),
               const SizedBox(height: 8),
               BlocBuilder<AddressCubit, AddressState>(
@@ -186,16 +260,16 @@ class _AddAddressSheetState extends State<AddAddressSheet> {
                               final cubit = context.read<AddressCubit>();
                               final address = AddressModel(
                                 label: _label,
+                                name: _nameC.text.trim(),
+                                mobile: _mobileC.text.trim(),
                                 addressLine1: _line1C.text.trim(),
                                 addressLine2: _line2C.text.trim(),
+                                landmark: _landmarkC.text.trim(),
                                 city: _cityC.text.trim(),
                                 state: _stateC.text.trim(),
                                 country: 'India',
-                                zipCode: _pincodeC.text.trim(),
-                                addressType: 'both',
-                                isDefault: cubit.state.addresses.isEmpty,
-                                name: _nameC.text.trim(),
-                                phone: _phoneC.text.trim(),
+                                zipCode: _zipC.text.trim(),
+                                isDefault: _isDefault,
                               );
 
                               final error =

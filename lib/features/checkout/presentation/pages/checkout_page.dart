@@ -13,7 +13,9 @@ import '../../../address/data/models/address_model.dart';
 import '../../../address/presentation/cubit/address_cubit.dart';
 import '../../../address/presentation/widgets/add_address_sheet.dart';
 import '../../../cart/presentation/bloc/cart_cubit.dart';
+import '../../../transactions/presentation/cubit/order_cubit.dart';
 import '../../../transactions/presentation/cubit/transaction_cubit.dart';
+import '../../../transactions/presentation/pages/transaction_history_page.dart';
 
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({super.key});
@@ -25,9 +27,15 @@ class CheckoutPage extends StatefulWidget {
 class _CheckoutPageState extends State<CheckoutPage> {
   int _step = 0;
 
-  static const _paymentMethod = 'razorpay';
-  static const _paymentProvider = 'razorpay';
-  static const _paymentLabel = 'Razorpay';
+  /// `razorpay` | `cod`
+  String _selectedPayment = 'razorpay';
+
+  bool get _isCod => _selectedPayment == 'cod';
+
+  String get _paymentMethod => _isCod ? 'cod' : 'razorpay';
+  String get _paymentProvider => _isCod ? 'cod' : 'razorpay';
+  String get _paymentLabel =>
+      _isCod ? 'Cash on Delivery' : 'Razorpay';
 
   String get _stepTitle => switch (_step) {
         0 => 'Delivery Address',
@@ -40,7 +48,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
       final hasAddress =
           context.read<AddressCubit>().state.selectedAddress != null;
       if (!hasAddress) return;
-      setState(() => _step = 1);
+      setState(() {
+        // If Razorpay isn't configured, default to COD so checkout still works.
+        if (!AppConfig.hasRazorpayKey) {
+          _selectedPayment = 'cod';
+        }
+        _step = 1;
+      });
     } else if (_step == 1) {
       setState(() => _step = 2);
     }
@@ -82,15 +96,18 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                paymentState.lastSuccess != null
-                    ? 'Payment successful! Order placed.'
-                    : 'Order placed successfully!',
+                _isCod
+                    ? 'Order placed! Pay cash on delivery.'
+                    : paymentState.lastSuccess != null
+                        ? 'Payment successful! Order placed.'
+                        : 'Order placed successfully!',
               ),
               backgroundColor: AppColors.deepBrick,
             ),
           );
 
           context.read<CartCubit>().clear();
+          context.read<OrderCubit>().loadOrders(reason: 'checkout-success');
           context.read<TransactionCubit>().loadTransactions(
                 reason: 'checkout-success',
               );
@@ -101,6 +118,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
               pageBuilder: (ctx, a1, a2) => _OrderConfirmedPage(
                 total: total,
                 address: addr,
+                paymentMode: _paymentLabel,
+                isCod: _isCod,
               ),
               transitionsBuilder: (ctx, anim, a2, child) =>
                   FadeTransition(opacity: anim, child: child),
@@ -168,10 +187,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Widget _buildStepContent(double total) {
     return switch (_step) {
       0 => _buildAddressStep(),
-      1 => const _RazorpayPaymentStep(),
+      1 => _PaymentMethodStep(
+          selected: _selectedPayment,
+          onSelect: (value) => setState(() => _selectedPayment = value),
+        ),
       _ => _ConfirmStep(
           total: total,
           paymentLabel: _paymentLabel,
+          isCod: _isCod,
         ),
     };
   }
@@ -184,8 +207,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
             final canContinueAddress = addressState.addresses.isNotEmpty;
             final isReviewStep = _step == 2;
             final isProcessing = paymentState.isProcessing;
-            final canContinuePayment =
-                AppConfig.hasRazorpayKey && !isProcessing;
+            final canContinuePayment = _isCod || AppConfig.hasRazorpayKey;
+            final canPlaceOrder = canContinueAddress &&
+                !isProcessing &&
+                (_isCod || AppConfig.hasRazorpayKey);
 
             return Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -214,8 +239,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     0 => canContinueAddress && !isProcessing
                         ? _goToNextStep
                         : null,
-                    1 => canContinuePayment ? _goToNextStep : null,
-                    _ => canContinueAddress && !isProcessing
+                    1 => canContinuePayment && !isProcessing
+                        ? _goToNextStep
+                        : null,
+                    _ => canPlaceOrder
                         ? () => _startPayment(context, total)
                         : null,
                   },
@@ -235,7 +262,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       ] else ...[
                         Icon(
                           isReviewStep
-                              ? Icons.lock_outline_rounded
+                              ? (_isCod
+                                  ? Icons.local_shipping_outlined
+                                  : Icons.lock_outline_rounded)
                               : Icons.arrow_forward_rounded,
                           size: 18,
                           color: Colors.white,
@@ -246,7 +275,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         switch (_step) {
                           0 => 'Continue to Payment',
                           1 => 'Continue to Review',
-                          _ => 'Pay Now',
+                          _ => _isCod ? 'Place Order' : 'Pay Now',
                         },
                         style: GoogleFonts.poppins(
                           fontSize: 16,
@@ -559,11 +588,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final addr = context.read<AddressCubit>().state.selectedAddress;
     if (addr == null) return;
 
-    if (!AppConfig.hasRazorpayKey) {
+    if (!_isCod && !AppConfig.hasRazorpayKey) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Razorpay is not configured. Add RAZORPAY_KEY_ID to your .env file.',
+            'Razorpay is not configured. Choose Cash on Delivery or add RAZORPAY_KEY_ID to .env.',
           ),
         ),
       );
@@ -579,6 +608,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       customerName: auth.name,
       customerEmail: auth.email,
       customerPhone: auth.phone,
+      description: _isCod ? 'YouV.AI COD Order' : 'YouV.AI Order',
     );
 
     await context.read<PaymentCubit>().payAndCheckout(
@@ -712,8 +742,14 @@ class _StepConnector extends StatelessWidget {
 
 // ─── Payment Step (Razorpay only) ─────────────────────────────────────────────
 
-class _RazorpayPaymentStep extends StatelessWidget {
-  const _RazorpayPaymentStep();
+class _PaymentMethodStep extends StatelessWidget {
+  const _PaymentMethodStep({
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final String selected;
+  final ValueChanged<String> onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -722,74 +758,33 @@ class _RazorpayPaymentStep extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                AppColors.mauveLight,
-                AppColors.mauveLight.withValues(alpha: 0.5),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.deepBrick, width: 1.5),
+        Text(
+          'Select payment method',
+          style: GoogleFonts.poppins(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: AppColors.darkMaroon,
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.hairline),
-                ),
-                child: const Icon(
-                  Icons.payment_rounded,
-                  color: AppColors.deepBrick,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Razorpay',
-                      style: GoogleFonts.poppins(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                        color: AppColors.text,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Pay with UPI, cards, netbanking, or wallets',
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        color: AppColors.subText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 22,
-                height: 22,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.deepBrick,
-                ),
-                child: const Icon(
-                  Icons.check_rounded,
-                  size: 14,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
+        ),
+        const SizedBox(height: 14),
+        _PaymentOptionTile(
+          value: 'razorpay',
+          selected: selected == 'razorpay',
+          enabled: hasKey,
+          icon: Icons.payment_rounded,
+          title: 'Razorpay',
+          subtitle: 'Pay with UPI, cards, netbanking, or wallets',
+          onTap: () => onSelect('razorpay'),
+        ),
+        const SizedBox(height: 12),
+        _PaymentOptionTile(
+          value: 'cod',
+          selected: selected == 'cod',
+          enabled: true,
+          icon: Icons.payments_outlined,
+          title: 'Cash on Delivery',
+          subtitle: 'Pay cash when your order arrives',
+          onTap: () => onSelect('cod'),
         ),
         if (!hasKey) ...[
           const SizedBox(height: 14),
@@ -807,10 +802,44 @@ class _RazorpayPaymentStep extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Razorpay Key ID is missing. Add RAZORPAY_KEY_ID to your .env file and restart the app.',
+                    selected == 'cod'
+                        ? 'Online payment is unavailable. You can continue with Cash on Delivery.'
+                        : 'Razorpay Key ID is missing. Choose Cash on Delivery, or add RAZORPAY_KEY_ID to .env and restart.',
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       color: Colors.orange.shade900,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (selected == 'cod') ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.tint,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.hairline),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.local_shipping_outlined,
+                  color: AppColors.deepBrick,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'No online payment needed. Your order will be confirmed and you can pay in cash at delivery.',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: AppColors.text,
                       height: 1.4,
                     ),
                   ),
@@ -824,16 +853,149 @@ class _RazorpayPaymentStep extends StatelessWidget {
   }
 }
 
+class _PaymentOptionTile extends StatelessWidget {
+  const _PaymentOptionTile({
+    required this.value,
+    required this.selected,
+    required this.enabled,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String value;
+  final bool selected;
+  final bool enabled;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = selected && enabled;
+
+    return Opacity(
+      opacity: enabled ? 1 : 0.55,
+      child: GestureDetector(
+        onTap: enabled ? onTap : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: active
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppColors.mauveLight,
+                      AppColors.mauveLight.withValues(alpha: 0.5),
+                    ],
+                  )
+                : null,
+            color: active ? null : AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: active ? AppColors.deepBrick : AppColors.border,
+              width: active ? 1.5 : 0.8,
+            ),
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                      color: AppColors.deepBrick.withValues(alpha: 0.1),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.hairline),
+                ),
+                child: Icon(icon, color: AppColors.deepBrick),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: AppColors.subText,
+                      ),
+                    ),
+                    if (!enabled) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Currently unavailable',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.orange.shade800,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: active ? AppColors.deepBrick : Colors.transparent,
+                  border: Border.all(
+                    color: active ? AppColors.deepBrick : AppColors.subText,
+                    width: 1.5,
+                  ),
+                ),
+                child: active
+                    ? const Icon(
+                        Icons.check_rounded,
+                        size: 14,
+                        color: Colors.white,
+                      )
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ─── Confirm Step ─────────────────────────────────────────────────────────────
 
 class _ConfirmStep extends StatelessWidget {
   const _ConfirmStep({
     required this.total,
     required this.paymentLabel,
+    required this.isCod,
   });
 
   final double total;
   final String paymentLabel;
+  final bool isCod;
 
   @override
   Widget build(BuildContext context) {
@@ -868,9 +1030,24 @@ class _ConfirmStep extends StatelessWidget {
         const SizedBox(height: 12),
         _ReviewCard(
           title: 'Payment',
-          child: Text(
-            paymentLabel,
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                paymentLabel,
+                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+              ),
+              if (isCod) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Pay in cash when the order is delivered.',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    color: AppColors.subText,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
         const SizedBox(height: 12),
@@ -968,10 +1145,17 @@ class _ReviewCard extends StatelessWidget {
 // ─── Order Confirmed Page ─────────────────────────────────────────────────────
 
 class _OrderConfirmedPage extends StatefulWidget {
-  const _OrderConfirmedPage({required this.total, required this.address});
+  const _OrderConfirmedPage({
+    required this.total,
+    required this.address,
+    required this.paymentMode,
+    this.isCod = false,
+  });
 
   final double total;
   final AddressModel address;
+  final String paymentMode;
+  final bool isCod;
 
   @override
   State<_OrderConfirmedPage> createState() => _OrderConfirmedPageState();
@@ -1088,7 +1272,9 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'Your order of ₹ ${widget.total.toStringAsFixed(2)}\nhas been placed successfully.',
+                            widget.isCod
+                                ? 'Your COD order of ₹ ${widget.total.toStringAsFixed(2)}\nhas been placed successfully.'
+                                : 'Your order of ₹ ${widget.total.toStringAsFixed(2)}\nhas been placed successfully.',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.poppins(
                               fontSize: 15,
@@ -1166,6 +1352,67 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
                             child: Row(
                               children: [
                                 const Icon(
+                                  Icons.payments_outlined,
+                                  color: AppColors.deepBrick,
+                                  size: 26,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Payment mode',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.subText,
+                                        ),
+                                      ),
+                                      Text(
+                                        widget.paymentMode,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.text,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    widget.isCod ? 'Pay on delivery' : 'Paid',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.darkRose,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppColors.mauveLight.withValues(alpha: 0.4),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
                                   Icons.local_shipping_outlined,
                                   color: AppColors.deepBrick,
                                   size: 26,
@@ -1198,7 +1445,34 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
                               ],
                             ),
                           ),
-                          const SizedBox(height: 32),
+                          const SizedBox(height: 24),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(double.infinity, 50),
+                              side: const BorderSide(color: AppColors.deepBrick),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const TransactionHistoryPage(
+                                    openLatestOnLoad: true,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Text(
+                              'View order status',
+                              style: GoogleFonts.poppins(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.deepBrick,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
                           Container(
                             decoration: BoxDecoration(
                               gradient: AppColors.brandGradient,

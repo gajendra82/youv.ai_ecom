@@ -9,27 +9,31 @@ class ProductModel extends Equatable {
     required this.image,
     required this.price,
     this.variationId,
+    this.brand = '',
+    this.sku = '',
+    this.unit = '',
+    this.descriptionHtml = '',
+    this.images = const [],
   });
 
-  /// Parses product JSON from the Aesthetic ERP API.
+  /// Parses product/service JSON from the Aesthetic ERP API.
   /// Supports both flat format and nested `product` format from cart responses.
   factory ProductModel.fromJson(Map<String, dynamic> json) {
-    // The API may return `name` instead of `title`
     final title =
         (json['name'] as String?)?.trim() ??
         (json['title'] as String?)?.trim() ??
         '';
 
-    // Price can be under various keys depending on the API endpoint
     final price =
         _parseDouble(json['selling_price']) ??
         _parseDouble(json['unit_price']) ??
+        _parseDouble(json['min_price_inc_tax']) ??
+        _parseDouble(json['min_price']) ??
         _parseDouble(json['min_price_excluding_tax']) ??
         _parseDouble(json['max_price_excluding_tax']) ??
         _parseDouble(json['price']) ??
         0;
 
-    // Image can be under `image_url`, `image`, or `product_image`
     final imageRaw =
         (json['image_url'] as String?)?.trim() ??
         (json['product_image'] as String?)?.trim() ??
@@ -37,16 +41,35 @@ class ProductModel extends Equatable {
         '';
     final image = _normalizeImageUrl(imageRaw);
 
-    // Category can be under `category` (object or string) or `category_name`
-    String category = 'General';
+    String category = '';
     final rawCat = json['category'];
-    if (rawCat is Map<String, dynamic>) {
-      category = (rawCat['name'] as String?)?.trim() ?? 'General';
+    if (rawCat is Map) {
+      category = (rawCat['name'] as String?)?.trim() ?? '';
     } else if (rawCat is String) {
-      category = rawCat.trim().isEmpty ? 'General' : rawCat.trim();
+      category = rawCat.trim();
     } else if (json['category_name'] is String) {
-      category = (json['category_name'] as String?)?.trim() ?? 'General';
+      category = (json['category_name'] as String?)?.trim() ?? '';
     }
+
+    final html = (json['description'] as String?)?.trim() ??
+        (json['product_description'] as String?)?.trim() ??
+        '';
+    final plain = (json['description_plain'] as String?)?.trim() ?? '';
+    final description =
+        plain.isNotEmpty ? plain : _stripHtml(html);
+
+    int? variationId = (json['variation_id'] as num?)?.toInt();
+    if (variationId == null) {
+      final variations = json['variations'];
+      if (variations is List && variations.isNotEmpty) {
+        final first = variations.first;
+        if (first is Map) {
+          variationId = (first['variation_id'] as num?)?.toInt();
+        }
+      }
+    }
+
+    final images = _parseImages(json, fallback: image);
 
     return ProductModel(
       id:
@@ -54,15 +77,90 @@ class ProductModel extends Equatable {
           (json['product_id'] as num?)?.toInt() ??
           0,
       title: title,
-      description:
-          (json['product_description'] as String?)?.trim() ??
-          (json['description'] as String?)?.trim() ??
-          '',
+      description: description,
+      descriptionHtml: html,
       category: category,
       image: image,
+      images: images,
       price: price,
-      variationId: (json['variation_id'] as num?)?.toInt(),
+      variationId: variationId,
+      brand: () {
+        final b = json['brand'];
+        if (b is String) return b.trim();
+        if (b is Map) return (b['name'] as String?)?.trim() ?? '';
+        return (json['brand_name'] as String?)?.trim() ?? '';
+      }(),
+      sku: json['sku']?.toString().trim() ?? '',
+      unit: () {
+        final u = json['unit'];
+        if (u is String) return u.trim();
+        if (u is Map) {
+          return (u['actual_name'] as String?)?.trim() ??
+              (u['short_name'] as String?)?.trim() ??
+              (u['name'] as String?)?.trim() ??
+              '';
+        }
+        return '';
+      }(),
     );
+  }
+
+  static List<String> _parseImages(
+    Map<String, dynamic> json, {
+    required String fallback,
+  }) {
+    final collected = <String>[];
+
+    void addUrl(dynamic value) {
+      if (value is String) {
+        final n = _normalizeImageUrl(value);
+        if (n.isNotEmpty && !collected.contains(n)) collected.add(n);
+      } else if (value is Map) {
+        final url = value['url'] ??
+            value['image_url'] ??
+            value['image'] ??
+            value['src'];
+        addUrl(url);
+      }
+    }
+
+    for (final key in [
+      'images',
+      'media',
+      'gallery',
+      'product_images',
+      'image_urls',
+    ]) {
+      final raw = json[key];
+      if (raw is List) {
+        for (final item in raw) {
+          addUrl(item);
+        }
+      }
+    }
+
+    addUrl(json['image_url']);
+    addUrl(json['product_image']);
+    addUrl(json['image']);
+
+    if (collected.isEmpty && fallback.isNotEmpty) {
+      collected.add(fallback);
+    }
+    return List.unmodifiable(collected);
+  }
+
+  static String _stripHtml(String input) {
+    if (input.isEmpty) return '';
+    return input
+        .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+        .replaceAll(RegExp(r'</p>', caseSensitive: false), '\n')
+        .replaceAll(RegExp(r'<[^>]+>'), '')
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+        .trim();
   }
 
   static double? _parseDouble(dynamic v) {
@@ -75,10 +173,9 @@ class ProductModel extends Equatable {
   static String _normalizeImageUrl(String url) {
     final u = url.trim();
     if (u.isEmpty) return '';
-    // The ERP frequently returns a generic placeholder which fails to load on web
-    // (and spams the console). Treat it as "no image".
     final lower = u.toLowerCase();
-    if (lower.endsWith('/img/default.png') || lower.contains('img/default.png')) {
+    if (lower.endsWith('/img/default.png') ||
+        lower.contains('img/default.png')) {
       return '';
     }
     return u;
@@ -87,10 +184,18 @@ class ProductModel extends Equatable {
   final int id;
   final String title;
   final String description;
+  final String descriptionHtml;
   final String category;
   final String image;
+  final List<String> images;
   final double price;
   final int? variationId;
+  final String brand;
+  final String sku;
+  final String unit;
+
+  List<String> get galleryImages =>
+      images.isNotEmpty ? images : (image.isEmpty ? const [] : [image]);
 
   String get shortTitle {
     if (title.length <= 38) return title;
@@ -98,7 +203,7 @@ class ProductModel extends Equatable {
   }
 
   String get displayCategory {
-    if (category.isEmpty) return 'General';
+    if (category.isEmpty) return '';
     return category
         .split(RegExp(r"[\\s_'-]+"))
         .where((part) => part.isNotEmpty)
@@ -126,18 +231,27 @@ class ProductModel extends Equatable {
         'description': description,
         'category': category,
         'image': image,
+        'images': images,
         'price': price,
         'variation_id': variationId,
+        'brand': brand,
+        'sku': sku,
+        'unit': unit,
       };
 
   @override
   List<Object?> get props => [
-    id,
-    title,
-    description,
-    category,
-    image,
-    price,
-    variationId,
-  ];
+        id,
+        title,
+        description,
+        descriptionHtml,
+        category,
+        image,
+        images,
+        price,
+        variationId,
+        brand,
+        sku,
+        unit,
+      ];
 }

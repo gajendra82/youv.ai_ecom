@@ -2,31 +2,33 @@ class AddressModel {
   const AddressModel({
     this.id,
     required this.label,
+    required this.name,
+    required this.mobile,
     required this.addressLine1,
     this.addressLine2 = '',
     required this.city,
     required this.state,
     this.country = 'India',
     required this.zipCode,
-    this.addressType = 'both',
+    this.landmark = '',
     this.isDefault = false,
-    this.name = '',
-    this.phone = '',
   });
 
   final int? id;
   final String label;
+  final String name;
+  final String mobile;
   final String addressLine1;
   final String addressLine2;
   final String city;
   final String state;
   final String country;
   final String zipCode;
-  final String addressType;
+  final String landmark;
   final bool isDefault;
-  final String name;
-  final String phone;
 
+  /// Back-compat aliases used by checkout / payment.
+  String get phone => mobile;
   String get line1 => addressLine1;
   String get pincode => zipCode;
 
@@ -34,28 +36,41 @@ class AddressModel {
     final parts = <String>[
       addressLine1,
       if (addressLine2.isNotEmpty) addressLine2,
+      if (landmark.isNotEmpty) landmark,
       '$city, $state $zipCode',
       country,
     ];
     return parts.where((p) => p.trim().isNotEmpty).join(', ');
   }
 
+  /// POST body for `/app/address`.
   Map<String, dynamic> toCreateJson() => {
-        'label': label,
+        'label': label.toLowerCase(),
+        'name': name,
+        'mobile': mobile,
         'address_line_1': addressLine1,
-        if (addressLine2.isNotEmpty) 'address_line_2': addressLine2,
+        'address_line_2': addressLine2,
         'city': city,
         'state': state,
         'country': country,
         'zip_code': zipCode,
-        'address_type': addressType,
+        'landmark': landmark,
         'is_default': isDefault,
       };
 
   factory AddressModel.fromJson(Map<String, dynamic> json) {
     return AddressModel(
       id: _parseInt(json['id']),
-      label: json['label'] as String? ?? '',
+      label: (json['label'] as String? ?? '').trim(),
+      name: (json['name'] as String? ??
+              json['full_name'] as String? ??
+              '')
+          .trim(),
+      mobile: (json['mobile'] as String? ??
+              json['phone'] as String? ??
+              '')
+          .toString()
+          .trim(),
       addressLine1: json['address_line_1'] as String? ??
           json['line1'] as String? ??
           '',
@@ -69,14 +84,8 @@ class AddressModel {
           json['pincode']?.toString() ??
           json['zip']?.toString() ??
           '',
-      addressType: json['address_type'] as String? ?? 'both',
+      landmark: json['landmark'] as String? ?? '',
       isDefault: json['is_default'] == true || json['is_default'] == 1,
-      name: json['name'] as String? ??
-          json['full_name'] as String? ??
-          '',
-      phone: json['phone'] as String? ??
-          json['mobile'] as String? ??
-          '',
     );
   }
 

@@ -50,6 +50,9 @@ class AddressCubit extends Cubit<AddressState> {
         saving: false,
         selectedIndex: next.length - 1,
       ));
+      debugPrint(
+        '[AddressCubit] createAddress success id=${saved.id} total=${next.length}',
+      );
       return null;
     } catch (e) {
       debugPrint('[AddressCubit] createAddress failed: $e');

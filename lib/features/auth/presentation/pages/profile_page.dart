@@ -224,6 +224,49 @@ class _LoggedInViewState extends State<_LoggedInView>
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: _buildLoyaltySection(loyaltyState),
                       ),
+                      const SizedBox(height: 16),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: _ProfileActionCards(
+                          availablePoints:
+                              loyaltyState.points?.availablePoints ?? 0,
+                          onRedeemTap: () {
+                            // Scroll focus: open redeem chips via snack / select default
+                            final pts =
+                                loyaltyState.points?.availablePoints ?? 0;
+                            final max =
+                                (pts ~/ _redeemPoints) * _redeemPoints;
+                            if (max >= _redeemPoints) {
+                              setState(() => _redeemAmount = _redeemPoints);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Redeeming $_redeemPoints pts = ₹${_redeemPoints ~/ 10} off at checkout',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Not enough points to redeem yet.',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          },
+                          onOrdersTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const TransactionHistoryPage(),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
                       const SizedBox(height: 20),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -344,6 +387,130 @@ class _LoggedInViewState extends State<_LoggedInView>
       totalPoints: loyalty.totalPoints,
       pendingRequestPoints: loyalty.pendingRequestPoints,
       tier: _loyaltyTierLabel(loyalty.availablePoints),
+    );
+  }
+}
+
+// ─── Profile quick action cards ───────────────────────────────────────────────
+
+class _ProfileActionCards extends StatelessWidget {
+  const _ProfileActionCards({
+    required this.availablePoints,
+    required this.onRedeemTap,
+    required this.onOrdersTap,
+  });
+
+  final int availablePoints;
+  final VoidCallback onRedeemTap;
+  final VoidCallback onOrdersTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _ActionCard(
+            icon: Icons.redeem_rounded,
+            title: 'Redeem points',
+            subtitle: '$availablePoints pts ready',
+            accent: AppColors.gold,
+            onTap: onRedeemTap,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _ActionCard(
+            icon: Icons.receipt_long_rounded,
+            title: 'Order history',
+            subtitle: 'View past orders',
+            accent: AppColors.primaryDeep,
+            onTap: onOrdersTap,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ActionCard extends StatelessWidget {
+  const _ActionCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(YouvRadii.l),
+        child: Ink(
+          padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(YouvRadii.l),
+            border: Border.all(color: AppColors.hairline),
+            boxShadow: context.youv.shadowSoft,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: accent, size: 22),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                style: YouvText.meta(context)?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: YouvText.meta(context)?.copyWith(
+                  color: AppColors.subText,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Text(
+                    'Open',
+                    style: YouvText.meta(context)?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.arrow_forward_rounded, size: 14, color: accent),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1082,17 +1249,6 @@ class _AccountTab extends StatelessWidget {
               Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => const SavedAddressesPage(),
-                ),
-              );
-            },
-          ),
-          _MenuTile(
-            icon: Icons.receipt_long_outlined,
-            label: 'Order History',
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const TransactionHistoryPage(),
                 ),
               );
             },

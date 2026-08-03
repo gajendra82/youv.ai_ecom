@@ -1,7 +1,8 @@
 class ApiConstants {
   ApiConstants._();
 
-  static const String baseUrl = 'https://demo.youv.ai/erp/api';
+  // static const String baseUrl = 'https://demo.youv.ai/erp/api';
+  static const String baseUrl = 'https://b1a3-2401-4900-1c21-594e-da38-708e-c7c1-32d3.ngrok-free.app/api';
   static const String baseurl2 = 'https://demo.youv.ai/api';
   /// Alias — same host as [baseurl2].
   static const String baseUrl2 = baseurl2;
@@ -16,6 +17,12 @@ class ApiConstants {
 
   // Products
   static const String products = '/app/products';
+
+  // Services  →  GET baseUrl/app/services
+  static const String services = '/app/services';
+
+  // Banners  →  GET baseUrl/app/banners
+  static const String banners = '/app/banners';
 
   // Cart
   static const String cartView = '/app/cart';
@@ -54,8 +61,11 @@ class ApiConstants {
   // Patient appointments list → GET astheticBaseUrl/api/v3/patient/appointments/{patientId}
   static const String patientAppointments = '/api/v3/patient/appointments';
 
-  // Addresses  →  GET/POST baseUrl/app/addresses
-  static const String addresses = '/app/addresses';
+  // Addresses  →  GET/POST baseUrl/app/address
+  static const String addresses = '/app/address';
+
+  // Orders  →  GET baseUrl/app/orders , GET baseUrl/app/orders/{id}
+  static const String orders = '/app/orders';
 
   // Transactions  →  GET baseUrl/app/transactions
   static const String transactions = '/app/transactions';

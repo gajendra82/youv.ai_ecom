@@ -27,11 +27,16 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> {
   ) async {
     emit(state.copyWith(status: ProductStatus.loading, errorMessage: null));
     try {
-      final catalog = await _repository.fetchProducts();
+      final productsFuture = _repository.fetchProducts();
+      final servicesFuture = _repository.fetchServices().catchError(
+        (_) => <ProductModel>[],
+      );
+
+      final catalog = await productsFuture;
+      final services = await servicesFuture;
+
       final products =
-          catalog.where((p) => p.isProduct).toList(growable: false);
-      final services =
-          catalog.where((p) => p.isService).toList(growable: false);
+          catalog.where((p) => !p.isService).toList(growable: false);
       final categories = _extractCategories(products);
       final next = state.copyWith(
         status: ProductStatus.success,
@@ -147,7 +152,8 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> {
   List<String> _extractCategories(List<ProductModel> products) {
     final set = <String>{'All'};
     for (final product in products) {
-      set.add(product.displayCategory);
+      final cat = product.displayCategory;
+      if (cat.isNotEmpty) set.add(cat);
     }
     return set.toList(growable: false);
   }

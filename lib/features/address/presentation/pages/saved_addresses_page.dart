@@ -24,6 +24,15 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
     });
   }
 
+  Future<void> _openAddSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const AddAddressSheet(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -60,32 +69,34 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                       textAlign: TextAlign.center,
                       style: YouvText.meta(context),
                     ),
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: _openAddSheet,
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Add address'),
+                    ),
                   ],
                 ),
               ),
             );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.all(20),
-            itemCount: state.addresses.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              final address = state.addresses[index];
-              return _AddressTile(address: address);
-            },
+          return RefreshIndicator(
+            onRefresh: () => context.read<AddressCubit>().loadAddresses(),
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
+              itemCount: state.addresses.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final address = state.addresses[index];
+                return _AddressTile(address: address);
+              },
+            ),
           );
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          await showModalBottomSheet<void>(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            builder: (_) => const AddAddressSheet(),
-          );
-        },
+        onPressed: _openAddSheet,
         label: const Text('Add address'),
         icon: const Icon(Icons.add_rounded),
       ),
@@ -100,6 +111,10 @@ class _AddressTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final label = address.label.isEmpty
+        ? 'Address'
+        : '${address.label[0].toUpperCase()}${address.label.substring(1)}';
+
     return Container(
       decoration: YouvSurfaces.card(radius: YouvRadii.l),
       padding: const EdgeInsets.all(16),
@@ -109,7 +124,7 @@ class _AddressTile extends StatelessWidget {
           Row(
             children: [
               Text(
-                address.label,
+                label,
                 style: YouvText.meta(context)?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -135,6 +150,22 @@ class _AddressTile extends StatelessWidget {
               ],
             ],
           ),
+          if (address.name.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              address.name,
+              style: YouvText.subtitle(context)?.copyWith(fontSize: 15),
+            ),
+          ],
+          if (address.mobile.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              address.mobile,
+              style: YouvText.meta(context)?.copyWith(
+                color: AppColors.subText,
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           Text(address.formattedSingleLine, style: YouvText.meta(context)),
         ],

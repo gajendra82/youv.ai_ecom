@@ -5,10 +5,10 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "type": "java",
-            "name": "Current File",
+            "type": "dart",
+            "name": "Flutter",
             "request": "launch",
-            "mainClass": "${file}"
+            "program": "lib/main.dart"
         }
     ]
 }

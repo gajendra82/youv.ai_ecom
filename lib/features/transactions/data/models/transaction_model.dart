@@ -62,51 +62,128 @@ class TransactionModel {
   final List<TransactionPaymentModel> payments;
 
   String get formattedDate {
+    final raw = transactionDate.trim();
+    if (raw.isEmpty) return '';
     try {
-      final parts = transactionDate.split('-');
-      if (parts.length != 3) return transactionDate;
+      // ISO datetime from API
+      if (raw.contains('T')) {
+        final dt = DateTime.tryParse(raw)?.toLocal();
+        if (dt != null) {
+          const months = [
+            'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+            'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+          ];
+          return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
+        }
+      }
+      final parts = raw.split('-');
+      if (parts.length != 3) return raw;
       const months = [
         'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
         'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
       ];
       final month = int.parse(parts[1]);
-      return '${months[month - 1]} ${parts[2]}, ${parts[0]}';
+      final day = parts[2].split(RegExp(r'[T\s]')).first;
+      return '${months[month - 1]} $day, ${parts[0]}';
     } catch (_) {
-      return transactionDate;
+      return raw;
     }
   }
 
   bool get isPaid => paymentStatus.toLowerCase() == 'paid';
 
+  bool get isCompleted {
+    final s = status.toLowerCase().trim();
+    return isPaid || s == 'final' || s == 'completed' || s == 'delivered';
+  }
+
+  String get statusLabel {
+    if (status.trim().isNotEmpty) return status;
+    if (paymentStatus.trim().isNotEmpty) return paymentStatus;
+    return 'Placed';
+  }
+
+  String get paymentModeLabel {
+    if (payments.isEmpty) return 'Not available';
+    final methods = payments
+        .map((p) => p.method.trim())
+        .where((m) => m.isNotEmpty)
+        .map((m) => m[0].toUpperCase() + m.substring(1))
+        .toSet()
+        .toList();
+    if (methods.isEmpty) return 'Not available';
+    return methods.join(', ');
+  }
+
+  List<OrderStatusStep> get statusSteps {
+    final placed = true;
+    final paid = isPaid || payments.isNotEmpty;
+    final completed = isCompleted;
+    return [
+      OrderStatusStep(
+        label: 'Order placed',
+        subtitle: formattedDate,
+        done: placed,
+      ),
+      OrderStatusStep(
+        label: 'Payment ${isPaid ? 'received' : 'pending'}',
+        subtitle: paymentModeLabel,
+        done: paid,
+      ),
+      OrderStatusStep(
+        label: completed ? 'Order completed' : 'Processing',
+        subtitle: statusLabel,
+        done: completed,
+      ),
+    ];
+  }
+
   factory TransactionModel.fromJson(Map<String, dynamic> json) {
-    final rawProducts = json['products'];
+    final rawProducts = json['products'] ?? json['items'] ?? json['cart_items'];
     final products = rawProducts is List
         ? rawProducts
-            .whereType<Map<String, dynamic>>()
-            .map(TransactionProductModel.fromJson)
+            .whereType<Map>()
+            .map((e) => TransactionProductModel.fromJson(
+                  Map<String, dynamic>.from(e),
+                ))
             .toList()
         : <TransactionProductModel>[];
 
     final rawPayments = json['payments'];
     final payments = rawPayments is List
         ? rawPayments
-            .whereType<Map<String, dynamic>>()
-            .map(TransactionPaymentModel.fromJson)
+            .whereType<Map>()
+            .map((e) => TransactionPaymentModel.fromJson(
+                  Map<String, dynamic>.from(e),
+                ))
             .toList()
         : <TransactionPaymentModel>[];
 
     return TransactionModel(
-      transactionId: _parseInt(json['transaction_id']),
-      invoiceNo: json['invoice_no'] as String? ?? '',
-      transactionNo: json['transaction_no']?.toString() ?? '',
-      transactionDate: json['transaction_date'] as String? ?? '',
-      location: json['location'] as String? ?? '',
-      finalTotal: _parseDouble(json['final_total']),
-      totalBeforeTax: _parseDouble(json['total_before_tax']),
-      taxAmount: _parseDouble(json['tax_amount']),
-      discountAmount: _parseDouble(json['discount_amount']),
-      paymentStatus: json['payment_status'] as String? ?? '',
-      status: json['status'] as String? ?? '',
+      transactionId: _parseInt(
+        json['transaction_id'] ?? json['id'] ?? json['order_id'],
+      ),
+      invoiceNo: json['invoice_no']?.toString() ??
+          json['order_no']?.toString() ??
+          '',
+      transactionNo: json['transaction_no']?.toString() ??
+          json['order_number']?.toString() ??
+          '',
+      transactionDate: json['transaction_date']?.toString() ??
+          json['created_at']?.toString() ??
+          json['order_date']?.toString() ??
+          '',
+      location: json['location']?.toString() ?? '',
+      finalTotal: _parseDouble(
+        json['final_total'] ?? json['total'] ?? json['amount'],
+      ),
+      totalBeforeTax: _parseDouble(
+        json['total_before_tax'] ?? json['subtotal'],
+      ),
+      taxAmount: _parseDouble(json['tax_amount'] ?? json['tax']),
+      discountAmount: _parseDouble(json['discount_amount'] ?? json['discount']),
+      paymentStatus: json['payment_status']?.toString() ?? '',
+      status: json['status']?.toString() ?? '',
       products: products,
       payments: payments,
     );
@@ -141,4 +218,16 @@ class TransactionsResult {
   final int perPage;
   final int total;
   final int lastPage;
+}
+
+class OrderStatusStep {
+  const OrderStatusStep({
+    required this.label,
+    required this.subtitle,
+    required this.done,
+  });
+
+  final String label;
+  final String subtitle;
+  final bool done;
 }
