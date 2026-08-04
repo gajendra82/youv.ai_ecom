@@ -18,8 +18,10 @@ import '../../../transactions/presentation/pages/order_details_page.dart';
 import '../../../transactions/presentation/pages/transaction_history_page.dart';
 import '../../data/models/banner_model.dart';
 import '../../data/models/offer_model.dart';
+import '../../data/models/upcoming_appointment_model.dart';
 import '../../data/services/banner_api.dart';
 import '../../data/services/offer_api.dart';
+import '../../data/services/upcoming_appointment_api.dart';
 import '../../skin_analysis_webview_page.dart';
 import 'banner_details_page.dart';
 import 'book_appointment_page.dart';
@@ -45,6 +47,8 @@ class _DashboardPageState extends State<DashboardPage> {
   bool _bannersLoading = true;
   List<OfferModel> _dashboardOffers = const [];
   bool _offersLoading = true;
+  List<UpcomingAppointmentModel> _upcomingAppointments = const [];
+  bool _appointmentsLoading = false;
 
   Future<void> _book(BuildContext context) async {
     final ok = await ensureAuthenticated(context);
@@ -94,6 +98,27 @@ class _DashboardPageState extends State<DashboardPage> {
     await context.read<OrderCubit>().loadRecentOrders(reason: reason);
   }
 
+  Future<void> _loadUpcomingAppointments({String reason = 'dashboard'}) async {
+    final auth = context.read<AuthCubit>().state;
+    if (!auth.isLoggedIn) {
+      if (!mounted) return;
+      setState(() {
+        _upcomingAppointments = const [];
+        _appointmentsLoading = false;
+      });
+      return;
+    }
+
+    if (mounted) setState(() => _appointmentsLoading = true);
+    final api = UpcomingAppointmentApi(context.read<ApiClient>());
+    final items = await api.getUpcoming();
+    if (!mounted) return;
+    setState(() {
+      _upcomingAppointments = items;
+      _appointmentsLoading = false;
+    });
+  }
+
   Future<void> _onRefresh() async {
     setState(() {
       _bannersLoading = true;
@@ -104,6 +129,7 @@ class _DashboardPageState extends State<DashboardPage> {
       _loadBanners(),
       _loadDashboardOffers(),
       _loadOrdersIfLoggedIn(reason: 'pull-refresh'),
+      _loadUpcomingAppointments(reason: 'pull-refresh'),
     ]);
   }
 
@@ -130,6 +156,7 @@ class _DashboardPageState extends State<DashboardPage> {
       _loadBanners();
       _loadDashboardOffers();
       _loadOrdersIfLoggedIn(reason: 'dashboard-open');
+      _loadUpcomingAppointments(reason: 'dashboard-open');
       final products = context.read<ProductBloc>();
       if (products.state.status == ProductStatus.initial) {
         products.add(const ProductsRequested());
@@ -153,6 +180,7 @@ class _DashboardPageState extends State<DashboardPage> {
           listenWhen: (prev, curr) => !prev.isLoggedIn && curr.isLoggedIn,
           listener: (context, _) {
             _loadOrdersIfLoggedIn(reason: 'auth-login');
+            _loadUpcomingAppointments(reason: 'auth-login');
           },
           child: RefreshIndicator(
             color: AppColors.primaryDeep,
@@ -229,6 +257,17 @@ class _DashboardPageState extends State<DashboardPage> {
                     loading: _bannersLoading,
                   ),
                 ),
+                if (_upcomingAppointments.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                      child: _UpcomingAppointmentsSection(
+                        appointments: _upcomingAppointments,
+                        onSeeAll: widget.onNavigateToAppointments ??
+                            () => _book(context),
+                      ),
+                    ),
+                  ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -693,6 +732,192 @@ class _SectionHeader extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _UpcomingAppointmentsSection extends StatelessWidget {
+  const _UpcomingAppointmentsSection({
+    required this.appointments,
+    required this.onSeeAll,
+  });
+
+  final List<UpcomingAppointmentModel> appointments;
+  final VoidCallback onSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionHeader(
+          title: 'Upcoming appointments',
+          action: 'View all',
+          onAction: onSeeAll,
+        ),
+        const SizedBox(height: 12),
+        ...appointments.take(3).map(
+              (item) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _UpcomingAppointmentCard(
+                  appointment: item,
+                  onTap: onSeeAll,
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+class _UpcomingAppointmentCard extends StatelessWidget {
+  const _UpcomingAppointmentCard({
+    required this.appointment,
+    required this.onTap,
+  });
+
+  final UpcomingAppointmentModel appointment;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final doctorImage = appointment.doctor?.imageUrl ?? '';
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.hairline),
+            boxShadow: context.youv.shadowSoft,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 52,
+                  height: 52,
+                  color: AppColors.tint,
+                  child: doctorImage.isNotEmpty
+                      ? Image.network(
+                          doctorImage,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.person_rounded,
+                            color: AppColors.primaryDeep,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.person_rounded,
+                          color: AppColors.primaryDeep,
+                        ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      appointment.doctorName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: YouvText.meta(context)?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        color: AppColors.primaryDeep,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      appointment.displayTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: YouvText.meta(context)?.copyWith(
+                        fontSize: 12,
+                        color: AppColors.subText,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.calendar_today_outlined,
+                          size: 13,
+                          color: AppColors.subText,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          appointment.formattedDate,
+                          style: YouvText.meta(context)?.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Icon(
+                          Icons.access_time_rounded,
+                          size: 14,
+                          color: AppColors.subText,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          appointment.formattedTime,
+                          style: YouvText.meta(context)?.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.tint,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      appointment.statusLabel,
+                      style: YouvText.meta(context)?.copyWith(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryDeep,
+                      ),
+                    ),
+                  ),
+                  if (appointment.cost > 0) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '₹${appointment.cost.toStringAsFixed(0)}',
+                      style: YouvText.meta(context)?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primaryDeep,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

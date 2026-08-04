@@ -1177,10 +1177,13 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
   late final Animation<double> _checkScale;
   late final Animation<double> _contentSlide;
   late final Animation<double> _contentFade;
+  int? _resolvedOrderId;
+  bool _openingDetails = false;
 
   @override
   void initState() {
     super.initState();
+    _resolvedOrderId = widget.orderId;
 
     _checkController = AnimationController(
       vsync: this,
@@ -1211,6 +1214,74 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
     _checkController.forward().then((_) {
       _contentController.forward();
       _confettiController.forward();
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _resolveOrderId();
+    });
+  }
+
+  Future<void> _resolveOrderId() async {
+    if (!mounted) return;
+    if ((_resolvedOrderId ?? 0) > 0) return;
+
+    final cubit = context.read<OrderCubit>();
+    await cubit.loadRecentOrders(reason: 'order-confirmed');
+    if (!mounted) return;
+
+    var id = 0;
+    final recent = cubit.state.recentOrders;
+    if (recent.isNotEmpty) {
+      id = recent.first.detailId;
+    } else {
+      await cubit.loadOrders(reason: 'order-confirmed-fallback');
+      if (!mounted) return;
+      final all = cubit.state.orders;
+      if (all.isNotEmpty) id = all.first.detailId;
+    }
+
+    if (id > 0) {
+      setState(() => _resolvedOrderId = id);
+    }
+  }
+
+  Future<void> _openOrderDetails() async {
+    if (_openingDetails) return;
+    setState(() => _openingDetails = true);
+    try {
+      var id = _resolvedOrderId ?? widget.orderId ?? 0;
+      if (id <= 0) {
+        await _resolveOrderId();
+        id = _resolvedOrderId ?? 0;
+      }
+
+      if (!mounted) return;
+      if (id > 0) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => OrderDetailsPage(orderId: id),
+          ),
+        );
+        return;
+      }
+
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const TransactionHistoryPage(
+            openLatestOnLoad: true,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _openingDetails = false);
+    }
+  }
+
+  void _continueShopping() {
+    final navigator = Navigator.of(context);
+    navigator.popUntil((route) => route.isFirst);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ShellNavigation.goToShop();
     });
   }
 
@@ -1290,10 +1361,10 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
                               height: 1.4,
                             ),
                           ),
-                          if (widget.orderId != null && widget.orderId! > 0) ...[
+                          if ((_resolvedOrderId ?? 0) > 0) ...[
                             const SizedBox(height: 10),
                             Text(
-                              'Order #${widget.orderId}',
+                              'Order #$_resolvedOrderId',
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -1473,41 +1544,11 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
                                 borderRadius: BorderRadius.circular(16),
                               ),
                             ),
-                            onPressed: () async {
-                              var id = widget.orderId ?? 0;
-                              if (id <= 0) {
-                                final recent =
-                                    context.read<OrderCubit>().state.recentOrders;
-                                if (recent.isNotEmpty) {
-                                  id = recent.first.detailId;
-                                } else {
-                                  final all =
-                                      context.read<OrderCubit>().state.orders;
-                                  if (all.isNotEmpty) {
-                                    id = all.first.detailId;
-                                  }
-                                }
-                              }
-                              if (id > 0) {
-                                await Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => OrderDetailsPage(
-                                      orderId: id,
-                                    ),
-                                  ),
-                                );
-                                return;
-                              }
-                              await Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const TransactionHistoryPage(
-                                    openLatestOnLoad: true,
-                                  ),
-                                ),
-                              );
-                            },
+                            onPressed: _openingDetails ? null : _openOrderDetails,
                             child: Text(
-                              'View order details',
+                              _openingDetails
+                                  ? 'Opening…'
+                                  : 'View order details',
                               style: GoogleFonts.poppins(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
@@ -1539,12 +1580,7 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                               ),
-                              onPressed: () {
-                                Navigator.of(context).popUntil(
-                                  (route) => route.isFirst,
-                                );
-                                ShellNavigation.goToShop();
-                              },
+                              onPressed: _continueShopping,
                               child: Text(
                                 'Continue Shopping',
                                 style: GoogleFonts.poppins(
@@ -1565,9 +1601,11 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
           ),
           AnimatedBuilder(
             animation: _confettiController,
-            builder: (context, child) => CustomPaint(
-              size: MediaQuery.of(context).size,
-              painter: _ConfettiPainter(progress: _confettiController.value),
+            builder: (context, child) => IgnorePointer(
+              child: CustomPaint(
+                size: MediaQuery.of(context).size,
+                painter: _ConfettiPainter(progress: _confettiController.value),
+              ),
             ),
           ),
         ],

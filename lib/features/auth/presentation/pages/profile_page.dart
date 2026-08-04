@@ -4,10 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/youv_ui.dart';
 import '../../../address/presentation/pages/saved_addresses_page.dart';
-import '../../../loyalty/data/models/loyalty_transaction_model.dart';
 import '../../../loyalty/presentation/cubit/loyalty_cubit.dart';
 import '../../../loyalty/presentation/loyalty_refresh.dart';
 import '../../../transactions/presentation/pages/transaction_history_page.dart';
+import '../../../wishlist/presentation/cubit/wishlist_cubit.dart';
+import '../../../wishlist/presentation/pages/wishlist_page.dart';
 import '../bloc/auth_cubit.dart';
 import 'login_page.dart';
 
@@ -117,17 +118,10 @@ class _LoggedInView extends StatefulWidget {
 String _loyaltyTierLabel(int availablePoints) =>
     availablePoints >= 2000 ? 'Gold' : 'Silver';
 
-class _LoggedInViewState extends State<_LoggedInView>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
-
-  static const int _redeemPoints = 100;
-  int _redeemAmount = 0;
-
+class _LoggedInViewState extends State<_LoggedInView> {
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
     if (widget.isActive) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _onBecameVisible(reason: 'initial-active'),
@@ -154,12 +148,6 @@ class _LoggedInViewState extends State<_LoggedInView>
   void _onBecameVisible({required String reason}) {
     if (!mounted || !widget.isActive) return;
     refreshLoyaltyIfAuthenticated(context, reason: reason);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
   }
 
   @override
@@ -228,35 +216,6 @@ class _LoggedInViewState extends State<_LoggedInView>
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: _ProfileActionCards(
-                          availablePoints:
-                              loyaltyState.points?.availablePoints ?? 0,
-                          onRedeemTap: () {
-                            // Scroll focus: open redeem chips via snack / select default
-                            final pts =
-                                loyaltyState.points?.availablePoints ?? 0;
-                            final max =
-                                (pts ~/ _redeemPoints) * _redeemPoints;
-                            if (max >= _redeemPoints) {
-                              setState(() => _redeemAmount = _redeemPoints);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Redeeming $_redeemPoints pts = ₹${_redeemPoints ~/ 10} off at checkout',
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Not enough points to redeem yet.',
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            }
-                          },
                           onOrdersTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
@@ -265,89 +224,34 @@ class _LoggedInViewState extends State<_LoggedInView>
                               ),
                             );
                           },
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: _RedeemSection(
-                          availablePoints:
-                              loyaltyState.points?.availablePoints ?? 0,
-                          redeemPoints: _redeemPoints,
-                          redeemAmount: _redeemAmount,
-                          onRedeem: (pts) {
-                            setState(() => _redeemAmount = pts);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  pts > 0
-                                      ? 'Redeeming $pts pts = ₹${pts ~/ 10} off at checkout'
-                                      : 'Redemption cleared',
-                                ),
-                                behavior: SnackBarBehavior.floating,
+                          onWishlistTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const WishlistPage(),
                               ),
                             );
                           },
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 24),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Container(
-                          decoration: YouvSurfaces.inset(radius: YouvRadii.m),
-                          child: TabBar(
-                            controller: _tabController,
-                            onTap: (_) => setState(() {}),
-                            indicator: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(YouvRadii.m),
+                        child: _ProfileSettingsSection(
+                          state: widget.state,
+                          onEditProfile: () => _showEditProfileSheet(
+                            context,
+                            state: widget.state,
+                          ),
+                          onOpenSettings: () => _showSettingsSheet(
+                            context,
+                            state: widget.state,
+                            onEditProfile: () => _showEditProfileSheet(
+                              context,
+                              state: widget.state,
                             ),
-                            indicatorSize: TabBarIndicatorSize.tab,
-                            dividerColor: Colors.transparent,
-                            labelColor: Colors.white,
-                            unselectedLabelColor: AppColors.subText,
-                            labelStyle: context.pt(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                            unselectedLabelStyle: context.pt(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                            tabs: const [
-                              Tab(text: 'Points History'),
-                              Tab(text: 'Account'),
-                            ],
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      AnimatedBuilder(
-                        animation: _tabController,
-                        builder: (context, child) => _tabController.index == 0
-                            ? _PointsHistoryTab(
-                                transactions: loyaltyState
-                                        .points?.recentTransactions ??
-                                    const [],
-                                loading: loyaltyState.loading,
-                              )
-                            : _AccountTab(
-                                state: widget.state,
-                                onEditProfile: () => _showEditProfileSheet(
-                                  context,
-                                  state: widget.state,
-                                ),
-                                onOpenSettings: () => _showSettingsSheet(
-                                  context,
-                                  state: widget.state,
-                                  onEditProfile: () => _showEditProfileSheet(
-                                    context,
-                                    state: widget.state,
-                                  ),
-                                ),
-                              ),
-                      ),
-                      // Clear floating bottom nav (extendBody: true).
                       SizedBox(
                         height: MediaQuery.of(context).padding.bottom + 100,
                       ),
@@ -398,37 +302,37 @@ class _LoggedInViewState extends State<_LoggedInView>
 
 class _ProfileActionCards extends StatelessWidget {
   const _ProfileActionCards({
-    required this.availablePoints,
-    required this.onRedeemTap,
     required this.onOrdersTap,
+    required this.onWishlistTap,
   });
 
-  final int availablePoints;
-  final VoidCallback onRedeemTap;
   final VoidCallback onOrdersTap;
+  final VoidCallback onWishlistTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
       children: [
-        Expanded(
-          child: _ActionCard(
-            icon: Icons.redeem_rounded,
-            title: 'Redeem points',
-            subtitle: '$availablePoints pts ready',
-            accent: AppColors.gold,
-            onTap: onRedeemTap,
-          ),
+        _ActionCard(
+          icon: Icons.receipt_long_rounded,
+          title: 'Order history',
+          subtitle: 'View past orders',
+          accent: AppColors.primaryDeep,
+          onTap: onOrdersTap,
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _ActionCard(
-            icon: Icons.receipt_long_rounded,
-            title: 'Order history',
-            subtitle: 'View past orders',
-            accent: AppColors.primaryDeep,
-            onTap: onOrdersTap,
-          ),
+        const SizedBox(height: 12),
+        BlocBuilder<WishlistCubit, WishlistState>(
+          builder: (context, wish) {
+            return _ActionCard(
+              icon: Icons.favorite_border_rounded,
+              title: 'Wishlist',
+              subtitle: wish.count == 0
+                  ? 'Save products you love'
+                  : '${wish.count} saved item${wish.count == 1 ? '' : 's'}',
+              accent: AppColors.danger,
+              onTap: onWishlistTap,
+            );
+          },
         ),
       ],
     );
@@ -826,396 +730,10 @@ class _LoyaltyStatChip extends StatelessWidget {
   }
 }
 
-// ─── Redeem Section ───────────────────────────────────────────────────────────
+// ─── Profile settings section (after loyalty) ─────────────────────────────────
 
-class _RedeemSection extends StatelessWidget {
-  const _RedeemSection({
-    required this.availablePoints,
-    required this.redeemPoints,
-    required this.redeemAmount,
-    required this.onRedeem,
-  });
-
-  final int availablePoints;
-  final int redeemPoints;
-  final int redeemAmount;
-  final void Function(int) onRedeem;
-
-  int get maxRedeemable => (availablePoints ~/ redeemPoints) * redeemPoints;
-
-  @override
-  Widget build(BuildContext context) {
-    final rupees = redeemAmount ~/ 10;
-    final isActive = redeemAmount > 0;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: YouvSurfaces.card(
-        border: BorderSide(
-          color: isActive ? AppColors.primary : AppColors.hairline,
-          width: isActive ? 1.5 : 1,
-        ),
-        shadows: context.youv.shadowSoft,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryDeep,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.redeem_rounded,
-                  color: Colors.white,
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Redeem points',
-                      style: YouvText.subtitle(context)?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      'Use points to get instant discount',
-                      style: context.pt(
-                        fontSize: 11,
-                        color: AppColors.subText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (isActive)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceMuted,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '−₹$rupees',
-                    style: YouvText.meta(context)?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Quick-select chips
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (maxRedeemable >= 100)
-                _RedeemChip(
-                  pts: 100,
-                  selected: redeemAmount == 100,
-                  onTap: () => onRedeem(redeemAmount == 100 ? 0 : 100),
-                ),
-              if (maxRedeemable >= 200)
-                _RedeemChip(
-                  pts: 200,
-                  selected: redeemAmount == 200,
-                  onTap: () => onRedeem(redeemAmount == 200 ? 0 : 200),
-                ),
-              if (maxRedeemable >= 500)
-                _RedeemChip(
-                  pts: 500,
-                  selected: redeemAmount == 500,
-                  onTap: () => onRedeem(redeemAmount == 500 ? 0 : 500),
-                ),
-              _RedeemChip(
-                pts: maxRedeemable,
-                label: 'Max ($maxRedeemable)',
-                selected: redeemAmount == maxRedeemable,
-                onTap: () =>
-                    onRedeem(redeemAmount == maxRedeemable ? 0 : maxRedeemable),
-              ),
-            ],
-          ),
-          if (isActive) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.mauveLight.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.info_outline_rounded,
-                    size: 16,
-                    color: AppColors.deepBrick,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Deducting $redeemAmount points = ₹$rupees discount applied at checkout.',
-                      style: context.pt(
-                        fontSize: 12,
-                        color: AppColors.deepBrick,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => onRedeem(0),
-                    child: const Icon(
-                      Icons.close_rounded,
-                      size: 16,
-                      color: AppColors.deepBrick,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _RedeemChip extends StatelessWidget {
-  const _RedeemChip({
-    required this.pts,
-    required this.selected,
-    required this.onTap,
-    this.label,
-  });
-
-  final int pts;
-  final bool selected;
-  final VoidCallback onTap;
-  final String? label;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.primary : AppColors.surfaceMuted,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? Colors.transparent : AppColors.hairline,
-          ),
-        ),
-        child: Text(
-          label ?? '$pts pts',
-          style: context.pt(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : AppColors.text,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Points History Tab ───────────────────────────────────────────────────────
-
-class _PointsHistoryTab extends StatelessWidget {
-  const _PointsHistoryTab({
-    required this.transactions,
-    required this.loading,
-  });
-
-  final List<LoyaltyTransactionModel> transactions;
-  final bool loading;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Container(
-        decoration: YouvSurfaces.card(shadows: context.youv.shadowSoft),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
-              child: Row(
-                children: [
-                  Text(
-                    'Transaction history',
-                    style: YouvText.subtitle(context)?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  if (loading)
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceMuted,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '${transactions.length} entries',
-                        style: context.pt(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.subText,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            if (transactions.isEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 28, 18, 28),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.history_rounded,
-                      size: 36,
-                      color: AppColors.subText.withValues(alpha: 0.6),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'No points history yet',
-                      style: YouvText.subtitle(context)?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Your earned and redeemed points will appear here.',
-                      textAlign: TextAlign.center,
-                      style: context.pt(
-                        fontSize: 12,
-                        color: AppColors.subText,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              ...transactions.asMap().entries.map((entry) {
-                final i = entry.key;
-                final tx = entry.value;
-                return Column(
-                  children: [
-                    _TransactionRow(transaction: tx),
-                    if (i < transactions.length - 1)
-                      const Divider(height: 1, indent: 18, endIndent: 18),
-                  ],
-                );
-              }),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TransactionRow extends StatelessWidget {
-  const _TransactionRow({required this.transaction});
-
-  final LoyaltyTransactionModel transaction;
-
-  @override
-  Widget build(BuildContext context) {
-    final isEarned = transaction.isEarned;
-    final color = isEarned ? AppColors.success : AppColors.primary;
-    final bgColor =
-        isEarned ? AppColors.success.withValues(alpha: 0.10) : AppColors.surfaceMuted;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              isEarned
-                  ? Icons.add_circle_outline_rounded
-                  : Icons.remove_circle_outline_rounded,
-              color: color,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  transaction.description,
-                  style: context.pt(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.text,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  transaction.date,
-                  style: context.pt(
-                    fontSize: 11,
-                    color: AppColors.subText,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${isEarned ? '+' : '−'}${transaction.points}',
-            style: context.pt(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Account Tab ─────────────────────────────────────────────────────────────
-
-class _AccountTab extends StatelessWidget {
-  const _AccountTab({
+class _ProfileSettingsSection extends StatelessWidget {
+  const _ProfileSettingsSection({
     required this.state,
     required this.onEditProfile,
     required this.onOpenSettings,
@@ -1227,72 +745,87 @@ class _AccountTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        children: [
-          _InfoTile(icon: Icons.person_outline, label: 'Full Name', value: state.name),
-          _InfoTile(icon: Icons.email_outlined, label: 'Email', value: state.email),
-          _InfoTile(icon: Icons.phone_outlined, label: 'Phone', value: state.phone),
-          const SizedBox(height: 8),
-          _MenuTile(
-            icon: Icons.edit_outlined,
-            label: 'Edit profile',
-            onTap: onEditProfile,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Settings',
+          style: YouvText.subtitle(context)?.copyWith(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
           ),
-          _MenuTile(
-            icon: Icons.settings_outlined,
-            label: 'Settings',
-            onTap: onOpenSettings,
-          ),
-          _MenuTile(
-            icon: Icons.location_on_outlined,
-            label: 'Saved Addresses',
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const SavedAddressesPage(),
-                ),
-              );
-            },
-          ),
-          _MenuTile(
-            icon: Icons.notifications_outlined,
-            label: 'Notifications',
-            onTap: onOpenSettings,
-          ),
-          _MenuTile(
-            icon: Icons.help_outline_rounded,
-            label: 'Help & Support',
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Support will be available soon.')),
-              );
-            },
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              foregroundColor: AppColors.error,
-              side: const BorderSide(color: AppColors.error),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+        ),
+        const SizedBox(height: 12),
+        _InfoTile(icon: Icons.person_outline, label: 'Full Name', value: state.name),
+        _InfoTile(icon: Icons.email_outlined, label: 'Email', value: state.email),
+        _InfoTile(icon: Icons.phone_outlined, label: 'Phone', value: state.phone),
+        const SizedBox(height: 8),
+        _MenuTile(
+          icon: Icons.favorite_border_rounded,
+          label: 'Wishlist',
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const WishlistPage()),
+            );
+          },
+        ),
+        _MenuTile(
+          icon: Icons.edit_outlined,
+          label: 'Edit profile',
+          onTap: onEditProfile,
+        ),
+        _MenuTile(
+          icon: Icons.settings_outlined,
+          label: 'App settings',
+          onTap: onOpenSettings,
+        ),
+        _MenuTile(
+          icon: Icons.location_on_outlined,
+          label: 'Saved Addresses',
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const SavedAddressesPage(),
               ),
-            ),
-            onPressed: () => _showLogoutDialog(context),
-            icon: const Icon(Icons.logout_rounded, size: 20),
-            label: Text(
-              'Sign Out',
-              style: context.pt(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
+            );
+          },
+        ),
+        _MenuTile(
+          icon: Icons.notifications_outlined,
+          label: 'Notifications',
+          onTap: onOpenSettings,
+        ),
+        _MenuTile(
+          icon: Icons.help_outline_rounded,
+          label: 'Help & Support',
+          onTap: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Support will be available soon.')),
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(54),
+            foregroundColor: AppColors.error,
+            side: const BorderSide(color: AppColors.error),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
           ),
-          const SizedBox(height: 24),
-        ],
-      ),
+          onPressed: () => _showLogoutDialog(context),
+          icon: const Icon(Icons.logout_rounded, size: 20),
+          label: Text(
+            'Sign Out',
+            style: context.pt(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
     );
   }
 
@@ -1487,6 +1020,7 @@ void _showSettingsSheet(
 }) {
   showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
     backgroundColor: AppColors.background,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(YouvRadii.l)),
@@ -1670,78 +1204,115 @@ class _SettingsSheetState extends State<_SettingsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: AppColors.hairline,
-                borderRadius: BorderRadius.circular(2),
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: AppColors.hairline,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
-          ),
-          Text('Settings', style: YouvText.title(context)),
-          const SizedBox(height: 16),
-          _SettingsTile(
-            icon: Icons.edit_outlined,
-            label: 'Edit profile',
-            onTap: widget.onEditProfile,
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: YouvSurfaces.card(radius: YouvRadii.s),
-            child: Row(
-              children: [
-                const Icon(Icons.notifications_outlined,
-                    size: 20, color: AppColors.text),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text('Push notifications',
-                      style: YouvText.body(context)),
-                ),
-                Switch.adaptive(
-                  value: _notifications,
-                  activeTrackColor: AppColors.primary,
-                  onChanged: (v) => setState(() => _notifications = v),
-                ),
-              ],
+            Text('Settings', style: YouvText.title(context)),
+            const SizedBox(height: 16),
+            _SettingsTile(
+              icon: Icons.favorite_border_rounded,
+              label: 'Wishlist',
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const WishlistPage()),
+                );
+              },
             ),
-          ),
-          const SizedBox(height: 10),
-          _SettingsTile(
-            icon: Icons.privacy_tip_outlined,
-            label: 'Privacy policy',
-            onTap: () {
-              Navigator.of(context).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Privacy policy coming soon.')),
-              );
-            },
-          ),
-          const SizedBox(height: 10),
-          _SettingsTile(
-            icon: Icons.info_outline_rounded,
-            label: 'About YouV.AI',
-            onTap: () {
-              Navigator.of(context).pop();
-              showAboutDialog(
-                context: context,
-                applicationName: 'YouV.AI',
-                applicationVersion: '1.0.0',
-                children: const [
-                  Text('Beauty-tech platform for curated skincare and care.'),
+            _SettingsTile(
+              icon: Icons.edit_outlined,
+              label: 'Edit profile',
+              onTap: widget.onEditProfile,
+            ),
+            _SettingsTile(
+              icon: Icons.location_on_outlined,
+              label: 'Saved Addresses',
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const SavedAddressesPage()),
+                );
+              },
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: YouvSurfaces.card(radius: YouvRadii.s),
+              child: Row(
+                children: [
+                  const Icon(Icons.notifications_outlined,
+                      size: 20, color: AppColors.text),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text('Push notifications',
+                        style: YouvText.body(context)),
+                  ),
+                  Switch.adaptive(
+                    value: _notifications,
+                    activeTrackColor: AppColors.primary,
+                    onChanged: (v) => setState(() => _notifications = v),
+                  ),
                 ],
-              );
-            },
-          ),
-        ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            _SettingsTile(
+              icon: Icons.privacy_tip_outlined,
+              label: 'Privacy policy',
+              onTap: () {
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Privacy policy coming soon.')),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            _SettingsTile(
+              icon: Icons.info_outline_rounded,
+              label: 'About YouV.AI',
+              onTap: () {
+                Navigator.of(context).pop();
+                showAboutDialog(
+                  context: context,
+                  applicationName: 'YouV.AI',
+                  applicationVersion: '1.0.0',
+                  children: const [
+                    Text(
+                      'Beauty-tech platform for curated skincare and care.',
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            _SettingsTile(
+              icon: Icons.help_outline_rounded,
+              label: 'Help & Support',
+              onTap: () {
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Support will be available soon.'),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

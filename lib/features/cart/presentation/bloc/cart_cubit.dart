@@ -174,6 +174,8 @@ class CartCubit extends Cubit<CartState> {
                 discountType: offer.discountType,
                 discountValue: offer.discountValue,
                 estimatedDiscount: offer.estimatedDiscount,
+                couponCode: offer.couponCode,
+                description: offer.description,
                 isApplied: true,
               )
             : offer,
@@ -203,6 +205,17 @@ class CartCubit extends Cubit<CartState> {
     if (value is num) return value.toDouble();
     if (value is String) return double.tryParse(value) ?? 0;
     return 0;
+  }
+
+  double? _parseNullableDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    if (value is String) {
+      final trimmed = value.trim().toLowerCase();
+      if (trimmed.isEmpty || trimmed == 'null') return null;
+      return double.tryParse(trimmed);
+    }
+    return null;
   }
 
   // ─── Cart Mutations ───────────────────────────────────────────────────────
@@ -370,8 +383,10 @@ class CartCubit extends Cubit<CartState> {
       double? apiSubtotal;
       double? apiDiscount;
       double? apiPayable;
+      double? apiDelivery;
       var appliedOffers = const <CartOfferModel>[];
       var availableOffers = const <CartOfferModel>[];
+      CartShippingInfo? shippingInfo;
 
       if (data is Map) {
         final map = Map<String, dynamic>.from(data);
@@ -380,8 +395,15 @@ class CartCubit extends Cubit<CartState> {
         apiSubtotal = _parseDouble(map['subtotal']);
         apiDiscount = _parseDouble(map['discount_total']);
         apiPayable = _parseDouble(map['payable_total']);
+        apiDelivery = _parseNullableDouble(
+          map['shipping_charge'] ??
+              map['delivery_charge'] ??
+              map['shipping_total'] ??
+              map['delivery'],
+        );
         appliedOffers = _parseOffers(map['applied_offers'], forceApplied: true);
         availableOffers = _parseOffers(map['available_offers']);
+        shippingInfo = CartShippingInfo.fromCartJson(map);
       } else if (data is List) {
         rawItems = data;
       }
@@ -396,7 +418,8 @@ class CartCubit extends Cubit<CartState> {
       debugPrint(
         '[CartAPI] loaded ${items.length} item(s), '
         'discount=$apiDiscount, payable=$apiPayable, '
-        'offers=${availableOffers.length}',
+        'offers=${availableOffers.length}, '
+        'shipping=${shippingInfo?.hasData}',
       );
 
       emit(state.copyWith(
@@ -409,6 +432,10 @@ class CartCubit extends Cubit<CartState> {
         discountTotal: apiDiscount ?? 0,
         payableTotal:
             apiPayable != null && apiPayable > 0 ? apiPayable : null,
+        deliveryCharge: apiDelivery,
+        shippingInfo: (shippingInfo != null && shippingInfo.hasData)
+            ? shippingInfo
+            : null,
         appliedOffers: appliedOffers,
         availableOffers: availableOffers,
       ));
@@ -469,6 +496,113 @@ class CartCubit extends Cubit<CartState> {
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
+class CartShippingInfo extends Equatable {
+  const CartShippingInfo({
+    this.threshold,
+    this.remaining,
+    this.progress,
+    this.charge,
+    this.isFree = false,
+    this.message = '',
+  });
+
+  final double? threshold;
+  final double? remaining;
+  final double? progress;
+  final double? charge;
+  final bool isFree;
+  final String message;
+
+  bool get hasData =>
+      threshold != null ||
+      remaining != null ||
+      progress != null ||
+      message.trim().isNotEmpty ||
+      isFree;
+
+  factory CartShippingInfo.fromCartJson(Map<String, dynamic> map) {
+    double? asDouble(dynamic value) {
+      if (value == null) return null;
+      if (value is num) return value.toDouble();
+      if (value is String) {
+        final t = value.trim().toLowerCase();
+        if (t.isEmpty || t == 'null') return null;
+        return double.tryParse(t);
+      }
+      return null;
+    }
+
+    bool asBool(dynamic value) {
+      if (value is bool) return value;
+      if (value is num) return value != 0;
+      if (value is String) {
+        final t = value.trim().toLowerCase();
+        return t == '1' || t == 'true' || t == 'yes';
+      }
+      return false;
+    }
+
+    final nested = map['free_shipping'] ?? map['shipping'];
+    final src = nested is Map
+        ? Map<String, dynamic>.from(nested)
+        : map;
+
+    final threshold = asDouble(
+      src['free_shipping_threshold'] ??
+          src['shipping_threshold'] ??
+          src['threshold'] ??
+          map['free_shipping_threshold'] ??
+          map['shipping_threshold'],
+    );
+    final remaining = asDouble(
+      src['free_shipping_remaining'] ??
+          src['amount_away'] ??
+          src['remaining'] ??
+          map['free_shipping_remaining'] ??
+          map['amount_away_from_free_shipping'],
+    );
+    final progress = asDouble(
+      src['free_shipping_progress'] ??
+          src['progress'] ??
+          map['free_shipping_progress'],
+    );
+    final charge = asDouble(
+      src['shipping_charge'] ??
+          src['delivery_charge'] ??
+          src['charge'] ??
+          map['shipping_charge'] ??
+          map['delivery_charge'],
+    );
+    final message = (src['shipping_message'] as String?)?.trim() ??
+        (src['free_shipping_message'] as String?)?.trim() ??
+        (src['message'] as String?)?.trim() ??
+        (map['shipping_message'] as String?)?.trim() ??
+        (map['free_shipping_message'] as String?)?.trim() ??
+        '';
+    final isFree = asBool(
+          src['is_free_shipping'] ??
+              src['free_shipping'] ??
+              map['is_free_shipping'],
+        ) ||
+        (charge != null && charge <= 0 && threshold != null) ||
+        (remaining != null && remaining <= 0 && threshold != null);
+
+    final info = CartShippingInfo(
+      threshold: threshold,
+      remaining: remaining,
+      progress: progress,
+      charge: charge,
+      isFree: isFree,
+      message: message,
+    );
+    return info.hasData ? info : const CartShippingInfo();
+  }
+
+  @override
+  List<Object?> get props =>
+      [threshold, remaining, progress, charge, isFree, message];
+}
+
 class CartState extends Equatable {
   const CartState({
     required this.items,
@@ -477,6 +611,8 @@ class CartState extends Equatable {
     this.apiSubtotal,
     this.discountTotal = 0,
     this.payableTotal,
+    this.deliveryCharge,
+    this.shippingInfo,
     this.appliedOffers = const [],
     this.availableOffers = const [],
   });
@@ -487,6 +623,8 @@ class CartState extends Equatable {
   final double? apiSubtotal;
   final double discountTotal;
   final double? payableTotal;
+  final double? deliveryCharge;
+  final CartShippingInfo? shippingInfo;
   final List<CartOfferModel> appliedOffers;
   final List<CartOfferModel> availableOffers;
 
@@ -503,7 +641,16 @@ class CartState extends Equatable {
     return subTotal * 0.18;
   }
 
-  double get delivery => 0;
+  double get delivery {
+    if (deliveryCharge != null) return deliveryCharge!;
+    if (shippingInfo?.charge != null) return shippingInfo!.charge!;
+    return 0;
+  }
+
+  bool get hasShippingInfo => shippingInfo?.hasData == true;
+
+  bool get showShippingInBill =>
+      deliveryCharge != null || shippingInfo?.charge != null;
 
   double get orderTotal {
     if (payableTotal != null && payableTotal! > 0) return payableTotal!;
@@ -522,6 +669,8 @@ class CartState extends Equatable {
     double? apiSubtotal,
     double? discountTotal,
     double? payableTotal,
+    double? deliveryCharge,
+    CartShippingInfo? shippingInfo,
     List<CartOfferModel>? appliedOffers,
     List<CartOfferModel>? availableOffers,
     bool clearOffers = false,
@@ -542,6 +691,16 @@ class CartState extends Equatable {
       payableTotal: clearOffers
           ? null
           : (replacePricing ? payableTotal : (payableTotal ?? this.payableTotal)),
+      deliveryCharge: clearOffers
+          ? null
+          : (replacePricing
+              ? deliveryCharge
+              : (deliveryCharge ?? this.deliveryCharge)),
+      shippingInfo: clearOffers
+          ? null
+          : (replacePricing
+              ? shippingInfo
+              : (shippingInfo ?? this.shippingInfo)),
       appliedOffers: clearOffers
           ? const []
           : (appliedOffers ?? this.appliedOffers),
@@ -559,6 +718,8 @@ class CartState extends Equatable {
         apiSubtotal,
         discountTotal,
         payableTotal,
+        deliveryCharge,
+        shippingInfo,
         appliedOffers,
         availableOffers,
       ];

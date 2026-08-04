@@ -15,6 +15,7 @@ import 'features/shop/presentation/bloc/product_bloc.dart';
 import 'features/shop/presentation/pages/home_shell_page.dart';
 import 'features/transactions/presentation/cubit/order_cubit.dart';
 import 'features/transactions/presentation/cubit/transaction_cubit.dart';
+import 'features/wishlist/presentation/cubit/wishlist_cubit.dart';
 
 class YouvAiApp extends StatelessWidget {
   const YouvAiApp({super.key, ApiClient? apiClient}) : _apiClient = apiClient;
@@ -40,6 +41,7 @@ class YouvAiApp extends StatelessWidget {
           BlocProvider(create: (_) => TransactionCubit(apiClient: apiClient)),
           BlocProvider(create: (_) => OrderCubit(apiClient: apiClient)),
           BlocProvider(create: (_) => LoyaltyCubit(apiClient: apiClient)),
+          BlocProvider(create: (_) => WishlistCubit()),
           BlocProvider(
             create: (_) => PaymentCubit(
               paymentService: PaymentServiceFactory.create(),

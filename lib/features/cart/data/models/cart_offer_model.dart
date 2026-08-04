@@ -7,6 +7,8 @@ class CartOfferModel extends Equatable {
     this.discountType = '',
     this.discountValue = 0,
     this.estimatedDiscount = 0,
+    this.couponCode = '',
+    this.description = '',
     this.isApplied = false,
   });
 
@@ -15,6 +17,8 @@ class CartOfferModel extends Equatable {
   final String discountType;
   final double discountValue;
   final double estimatedDiscount;
+  final String couponCode;
+  final String description;
   final bool isApplied;
 
   bool get isPercentage => discountType.toLowerCase().trim() == 'percentage';
@@ -44,6 +48,12 @@ class CartOfferModel extends Equatable {
       estimatedDiscount: _parseDouble(
         json['estimated_discount'] ?? json['discount_amount'],
       ),
+      couponCode: (json['coupon_code'] as String?)?.trim() ??
+          (json['code'] as String?)?.trim() ??
+          '',
+      description: (json['description'] as String?)?.trim() ??
+          (json['message'] as String?)?.trim() ??
+          '',
       isApplied: json['is_applied'] == true ||
           json['is_applied'] == 1 ||
           json['is_applied']?.toString() == '1',
@@ -70,6 +80,8 @@ class CartOfferModel extends Equatable {
         discountType,
         discountValue,
         estimatedDiscount,
+        couponCode,
+        description,
         isApplied,
       ];
 }

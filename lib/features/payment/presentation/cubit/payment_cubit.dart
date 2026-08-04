@@ -188,18 +188,28 @@ class PaymentCubit extends Cubit<PaymentState> {
       return null;
     }
 
-    final direct = parse(json['order_id']) ??
-        parse(json['id']) ??
-        parse(json['transaction_id']);
+    int? fromMap(Map<String, dynamic> map) {
+      return parse(map['order_id']) ??
+          parse(map['sale_id']) ??
+          parse(map['transaction_id']) ??
+          parse(map['id']);
+    }
+
+    final direct = fromMap(json);
     if (direct != null) return direct;
 
     final data = json['data'];
     if (data is Map) {
       final map = Map<String, dynamic>.from(data);
-      return parse(map['order_id']) ??
-          parse(map['id']) ??
-          parse(map['transaction_id']) ??
-          parse(map['sale_id']);
+      final nested = fromMap(map);
+      if (nested != null) return nested;
+      final order = map['order'];
+      if (order is Map) {
+        return fromMap(Map<String, dynamic>.from(order));
+      }
+    }
+    if (data is List && data.isNotEmpty && data.first is Map) {
+      return fromMap(Map<String, dynamic>.from(data.first as Map));
     }
     return null;
   }

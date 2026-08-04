@@ -67,6 +67,9 @@ class ApiConstants {
   // Patient appointments list → GET astheticBaseUrl/api/v3/patient/appointments/{patientId}
   static const String patientAppointments = '/api/v3/patient/appointments';
 
+  // Upcoming appointments (app) → GET baseUrl/app/appointments/upcoming
+  static const String upcomingAppointments = '/app/appointments/future';
+
   // Addresses  →  GET/POST baseUrl/app/address
   static const String addresses = '/app/address';
 

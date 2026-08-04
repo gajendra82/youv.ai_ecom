@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/navigation/shell_navigation.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../cart/presentation/bloc/cart_cubit.dart';
+import '../../../wishlist/presentation/cubit/wishlist_cubit.dart';
 import '../../data/models/product_model.dart';
 
 class ProductDetailsPage extends StatefulWidget {
@@ -209,14 +210,39 @@ class _ImageHeroSection extends StatelessWidget {
               onTap: () => Navigator.of(context).pop(),
             ),
           ),
-          const Positioned(
+          Positioned(
             right: 20,
             top: 56,
             child: Column(
               children: [
-                _TopCircleButton(icon: Icons.share_outlined),
-                SizedBox(height: 12),
-                _TopCircleButton(icon: Icons.favorite_border_rounded),
+                const _TopCircleButton(icon: Icons.share_outlined),
+                const SizedBox(height: 12),
+                BlocBuilder<WishlistCubit, WishlistState>(
+                  builder: (context, wish) {
+                    final saved = wish.items.any((p) => p.id == product.id);
+                    return _TopCircleButton(
+                      icon: saved
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      iconColor: saved ? AppColors.danger : null,
+                      onTap: () {
+                        context.read<WishlistCubit>().toggle(product);
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                saved
+                                    ? 'Removed from wishlist'
+                                    : 'Added to wishlist',
+                              ),
+                              duration: const Duration(seconds: 1),
+                            ),
+                          );
+                      },
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -283,10 +309,15 @@ class _ImageHeroSection extends StatelessWidget {
 }
 
 class _TopCircleButton extends StatelessWidget {
-  const _TopCircleButton({required this.icon, this.onTap});
+  const _TopCircleButton({
+    required this.icon,
+    this.onTap,
+    this.iconColor,
+  });
 
   final IconData icon;
   final VoidCallback? onTap;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -300,7 +331,11 @@ class _TopCircleButton extends StatelessWidget {
         child: SizedBox(
           width: 42,
           height: 42,
-          child: Icon(icon, size: 20, color: AppColors.primaryDeep),
+          child: Icon(
+            icon,
+            size: 20,
+            color: iconColor ?? AppColors.primaryDeep,
+          ),
         ),
       ),
     );
