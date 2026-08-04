@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/config/app_config.dart';
+import '../../../../core/navigation/shell_navigation.dart';
 import '../../../../core/payment/models/payment_checkout_request.dart';
 import '../../../auth/presentation/bloc/auth_cubit.dart';
 import '../../../payment/presentation/cubit/payment_cubit.dart';
@@ -15,6 +16,7 @@ import '../../../address/presentation/widgets/add_address_sheet.dart';
 import '../../../cart/presentation/bloc/cart_cubit.dart';
 import '../../../transactions/presentation/cubit/order_cubit.dart';
 import '../../../transactions/presentation/cubit/transaction_cubit.dart';
+import '../../../transactions/presentation/pages/order_details_page.dart';
 import '../../../transactions/presentation/pages/transaction_history_page.dart';
 
 class CheckoutPage extends StatefulWidget {
@@ -108,9 +110,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
           context.read<CartCubit>().clear();
           context.read<OrderCubit>().loadOrders(reason: 'checkout-success');
+          context.read<OrderCubit>().loadRecentOrders(reason: 'checkout-success');
           context.read<TransactionCubit>().loadTransactions(
                 reason: 'checkout-success',
               );
+
+          final placedOrderId = paymentState.placedOrderId;
           context.read<PaymentCubit>().reset();
 
           Navigator.of(context).pushReplacement(
@@ -120,6 +125,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 address: addr,
                 paymentMode: _paymentLabel,
                 isCod: _isCod,
+                orderId: placedOrderId,
               ),
               transitionsBuilder: (ctx, anim, a2, child) =>
                   FadeTransition(opacity: anim, child: child),
@@ -1150,12 +1156,14 @@ class _OrderConfirmedPage extends StatefulWidget {
     required this.address,
     required this.paymentMode,
     this.isCod = false,
+    this.orderId,
   });
 
   final double total;
   final AddressModel address;
   final String paymentMode;
   final bool isCod;
+  final int? orderId;
 
   @override
   State<_OrderConfirmedPage> createState() => _OrderConfirmedPageState();
@@ -1282,6 +1290,17 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
                               height: 1.4,
                             ),
                           ),
+                          if (widget.orderId != null && widget.orderId! > 0) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              'Order #${widget.orderId}',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.deepBrick,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 24),
                           // Loyalty points earned
                           Container(
@@ -1454,8 +1473,32 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
                                 borderRadius: BorderRadius.circular(16),
                               ),
                             ),
-                            onPressed: () {
-                              Navigator.of(context).push(
+                            onPressed: () async {
+                              var id = widget.orderId ?? 0;
+                              if (id <= 0) {
+                                final recent =
+                                    context.read<OrderCubit>().state.recentOrders;
+                                if (recent.isNotEmpty) {
+                                  id = recent.first.detailId;
+                                } else {
+                                  final all =
+                                      context.read<OrderCubit>().state.orders;
+                                  if (all.isNotEmpty) {
+                                    id = all.first.detailId;
+                                  }
+                                }
+                              }
+                              if (id > 0) {
+                                await Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => OrderDetailsPage(
+                                      orderId: id,
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+                              await Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => const TransactionHistoryPage(
                                     openLatestOnLoad: true,
@@ -1464,7 +1507,7 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
                               );
                             },
                             child: Text(
-                              'View order status',
+                              'View order details',
                               style: GoogleFonts.poppins(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
@@ -1496,10 +1539,12 @@ class _OrderConfirmedPageState extends State<_OrderConfirmedPage>
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                               ),
-                              onPressed: () =>
-                                  Navigator.of(context).popUntil(
-                                    (route) => route.isFirst,
-                                  ),
+                              onPressed: () {
+                                Navigator.of(context).popUntil(
+                                  (route) => route.isFirst,
+                                );
+                                ShellNavigation.goToShop();
+                              },
                               child: Text(
                                 'Continue Shopping',
                                 style: GoogleFonts.poppins(

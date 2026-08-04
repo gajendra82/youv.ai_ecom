@@ -1,3 +1,5 @@
+import '../../../../core/utils/network_image_url.dart';
+
 class BannerModel {
   const BannerModel({
     required this.id,
@@ -20,9 +22,9 @@ class BannerModel {
       id: _parseInt(json['id']),
       title: (json['title'] as String?)?.trim() ?? '',
       description: (json['description'] as String?)?.trim() ?? '',
-      imageUrl: (json['image_url'] as String?)?.trim() ??
-          (json['image'] as String?)?.trim() ??
-          '',
+      imageUrl: normalizeNetworkImageUrl(
+        (json['image_url'] as String?) ?? (json['image'] as String?),
+      ),
       linkUrl: (json['link_url'] as String?)?.trim() ?? '',
       sortOrder: _parseInt(json['sort_order']),
     );

@@ -347,7 +347,10 @@ class _LoggedInViewState extends State<_LoggedInView>
                                 ),
                               ),
                       ),
-                      const SizedBox(height: 40),
+                      // Clear floating bottom nav (extendBody: true).
+                      SizedBox(
+                        height: MediaQuery.of(context).padding.bottom + 100,
+                      ),
                     ],
                   );
                 },
@@ -1287,6 +1290,7 @@ class _AccountTab extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 24),
         ],
       ),
     );

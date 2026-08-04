@@ -243,7 +243,7 @@ class _ShopPageState extends State<ShopPage> {
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
                   sliver: SliverList.builder(
                     itemCount: state.visibleProducts.length,
                     itemBuilder: (context, i) => Padding(
@@ -259,7 +259,7 @@ class _ShopPageState extends State<ShopPage> {
               if (state.isLoadingMore)
                 const SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.only(bottom: 24),
+                    padding: EdgeInsets.only(bottom: 120),
                     child: Center(
                       child: SizedBox(
                         width: 24,
@@ -275,7 +275,7 @@ class _ShopPageState extends State<ShopPage> {
               else if (state.hasMore && state.visibleProducts.isNotEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 24),
+                    padding: const EdgeInsets.only(bottom: 120),
                     child: Center(
                       child: Text(
                         'Scroll for more',
@@ -309,78 +309,77 @@ class _ProductShowcaseRow extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(YouvRadii.xl),
-        child: Image.network(
-          product.image,
-          fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => Center(
-            child: Icon(
-              Icons.spa_outlined,
-              size: 56,
-              color: AppColors.text.withValues(alpha: 0.25),
-            ),
-          ),
-        ),
+        child: product.image.isEmpty
+            ? Center(
+                child: Icon(
+                  Icons.spa_outlined,
+                  size: 56,
+                  color: AppColors.text.withValues(alpha: 0.25),
+                ),
+              )
+            : Image.network(
+                product.image,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => Center(
+                  child: Icon(
+                    Icons.spa_outlined,
+                    size: 56,
+                    color: AppColors.text.withValues(alpha: 0.25),
+                  ),
+                ),
+              ),
       ),
     );
 
     final copy = Padding(
-      padding: const EdgeInsets.fromLTRB(2, 8, 2, 8),
-      child: SizedBox(
-        height: 170,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  product.displayCategory,
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            product.displayCategory,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: YouvText.meta(context)?.copyWith(
+              color: AppColors.subText,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            product.shortTitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: YouvText.subtitle(context)?.copyWith(
+              fontSize: 17,
+              height: 1.15,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Why: supports hydration + barrier.\nExpected results: 2–4 weeks.',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: YouvText.meta(context),
+          ),
+          const Spacer(),
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  '₹ ${product.price.toStringAsFixed(0)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: YouvText.meta(context)?.copyWith(
-                    color: AppColors.subText,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  product.shortTitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: YouvText.subtitle(context)?.copyWith(
-                    fontSize: 18,
-                    height: 1.05,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  'Why: supports hydration + barrier.\nExpected results: 2–4 weeks.',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: YouvText.meta(context),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    '₹ ${product.price.toStringAsFixed(0)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: YouvText.subtitle(context)?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _AddToCartSideButton(product: product),
-              ],
-            ),
-          ],
-        ),
+              ),
+              const SizedBox(width: 8),
+              _AddToCartSideButton(product: product),
+            ],
+          ),
+        ],
       ),
     );
 
@@ -389,20 +388,24 @@ class _ProductShowcaseRow extends StatelessWidget {
         MaterialPageRoute(builder: (_) => ProductDetailsPage(product: product)),
       ),
       child: Container(
+        constraints: const BoxConstraints(minHeight: 170),
         decoration: YouvSurfaces.card(radius: YouvRadii.xl),
         padding: const EdgeInsets.all(14),
-        child: Row(
-          children: flip
-              ? [
-                  Expanded(child: copy),
-                  const SizedBox(width: 12),
-                  Expanded(child: media),
-                ]
-              : [
-                  Expanded(child: media),
-                  const SizedBox(width: 12),
-                  Expanded(child: copy),
-                ],
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: flip
+                ? [
+                    Expanded(child: copy),
+                    const SizedBox(width: 12),
+                    Expanded(child: media),
+                  ]
+                : [
+                    Expanded(child: media),
+                    const SizedBox(width: 12),
+                    Expanded(child: copy),
+                  ],
+          ),
         ),
       ),
     );

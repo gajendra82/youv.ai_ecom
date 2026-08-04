@@ -10,6 +10,7 @@ class OrderApi {
   final ApiClient _apiClient;
 
   static const _path = ApiConstants.orders;
+  static const _recentPath = ApiConstants.ordersRecent;
 
   /// GET /api/app/orders
   Future<List<OrderModel>> getOrders() async {
@@ -42,6 +43,45 @@ class OrderApi {
       return orders;
     } catch (e, st) {
       debugPrint('[OrderAPI] list failed: $e');
+      debugPrint('[OrderAPI] stack: $st');
+      rethrow;
+    }
+  }
+
+  /// GET /api/app/orders/recent?limit=10
+  /// Incomplete / in-progress orders for the dashboard.
+  Future<List<OrderModel>> getRecentOrders({int limit = 10}) async {
+    final path = '$_recentPath?limit=$limit';
+    final url = '${ApiConstants.baseUrl}$path';
+    debugPrint('[OrderAPI] GET $url');
+
+    try {
+      final json = await _apiClient.get(path, auth: true);
+      debugPrint('[OrderAPI] recent response: $json');
+
+      if (json['success'] == false) {
+        final message = (json['message'] as String?) ??
+            (json['msg'] as String?) ??
+            'Failed to load recent orders';
+        throw Exception(message);
+      }
+
+      final raw = json['data'];
+      if (raw is! List) {
+        debugPrint('[OrderAPI] recent empty/unexpected data: $raw');
+        return const [];
+      }
+
+      final orders = raw
+          .whereType<Map>()
+          .map((e) => OrderModel.fromJson(Map<String, dynamic>.from(e)))
+          .where((o) => !o.isCompleted)
+          .toList(growable: false);
+
+      debugPrint('[OrderAPI] recent loaded ${orders.length} incomplete order(s)');
+      return orders;
+    } catch (e, st) {
+      debugPrint('[OrderAPI] recent failed: $e');
       debugPrint('[OrderAPI] stack: $st');
       rethrow;
     }

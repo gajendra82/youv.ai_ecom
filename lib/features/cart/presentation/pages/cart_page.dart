@@ -5,6 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/youv_ui.dart';
 import '../../../auth/auth_gate.dart';
 import '../../../checkout/presentation/pages/checkout_page.dart';
+import '../../data/models/cart_offer_model.dart';
 import '../bloc/cart_cubit.dart';
 
 class CartPage extends StatefulWidget {
@@ -430,24 +431,33 @@ class _CartContentState extends State<_CartContent>
                   child: RefreshIndicator(
                     color: AppColors.primaryDeep,
                     onRefresh: widget.onRefresh,
-                    child: ListView.separated(
+                    child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(
                         parent: BouncingScrollPhysics(),
                       ),
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                      itemCount: state.items.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (ctx, i) {
-                        final start = (0.18 + (i * 0.06)).clamp(0.0, 0.75);
-                        final end = (start + 0.25).clamp(0.0, 1.0);
-                        return FadeTransition(
-                          opacity: _fade(start, end),
-                          child: SlideTransition(
-                            position: _slide(start, end),
-                            child: _CartItemCard(item: state.items[i]),
+                      children: [
+                        for (var i = 0; i < state.items.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 12),
+                          FadeTransition(
+                            opacity: _fade(
+                              (0.18 + (i * 0.06)).clamp(0.0, 0.75),
+                              (0.43 + (i * 0.06)).clamp(0.0, 1.0),
+                            ),
+                            child: SlideTransition(
+                              position: _slide(
+                                (0.18 + (i * 0.06)).clamp(0.0, 0.75),
+                                (0.43 + (i * 0.06)).clamp(0.0, 1.0),
+                              ),
+                              child: _CartItemCard(item: state.items[i]),
+                            ),
                           ),
-                        );
-                      },
+                        ],
+                        if (state.hasOffers) ...[
+                          const SizedBox(height: 16),
+                          _CartOffersSection(state: state),
+                        ],
+                      ],
                     ),
                   ),
                 ),
@@ -574,7 +584,6 @@ class _CartItemCardState extends State<_CartItemCard> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final lineTotal = item.product.price * item.quantity;
 
     return AnimatedScale(
       scale: _pressed ? 0.985 : 1,
@@ -645,11 +654,28 @@ class _CartItemCardState extends State<_CartItemCard> {
                       color: AppColors.subText,
                     ),
                   ),
+                  if (item.appliedOffer != null) ...[
+                    const SizedBox(height: 8),
+                    _OfferPill(
+                      title: item.appliedOffer!.title,
+                      subtitle: item.appliedOffer!.discountLabel,
+                      applied: true,
+                    ),
+                  ] else if (item.applicableOffers.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    _OfferPill(
+                      title: item.applicableOffers.first.title,
+                      subtitle: item.applicableOffers.first.discountLabel.isEmpty
+                          ? 'Offer available'
+                          : item.applicableOffers.first.discountLabel,
+                      applied: false,
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
                       Text(
-                        '₹ ${item.product.price.toStringAsFixed(0)}',
+                        '₹ ${item.displayUnitPrice.toStringAsFixed(0)}',
                         style: YouvText.subtitle(context)?.copyWith(
                           fontWeight: FontWeight.w800,
                           color: AppColors.primaryDeep,
@@ -658,7 +684,7 @@ class _CartItemCardState extends State<_CartItemCard> {
                       if (item.quantity > 1) ...[
                         const SizedBox(width: 8),
                         Text(
-                          '· ₹ ${lineTotal.toStringAsFixed(0)}',
+                          '· ₹ ${item.displayLineTotal.toStringAsFixed(0)}',
                           style: YouvText.meta(context)?.copyWith(
                             color: AppColors.subText,
                             fontWeight: FontWeight.w600,
@@ -807,7 +833,14 @@ class _CheckoutPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _SummaryRow(label: 'Subtotal', value: state.subTotal),
-          _SummaryRow(label: 'Tax (GST)', value: state.tax),
+          if (state.discountTotal > 0)
+            _SummaryRow(
+              label: 'Offer discount',
+              value: state.discountTotal,
+              valueColor: AppColors.success,
+              isDiscount: true,
+            ),
+          if (state.tax > 0) _SummaryRow(label: 'Tax (GST)', value: state.tax),
           _SummaryRow(
             label: 'Delivery',
             value: state.delivery,
@@ -832,12 +865,44 @@ class _CheckoutPanel extends StatelessWidget {
                   )
                 : null,
           ),
+          if (state.appliedOffers.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: state.appliedOffers
+                    .map(
+                      (o) => Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.success.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          o.title,
+                          style: YouvText.meta(context)?.copyWith(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.success,
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ],
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 10),
             child: YouvHairline(),
           ),
           _SummaryRow(
-            label: 'Order total',
+            label: 'Payable total',
             value: state.orderTotal,
             highlight: true,
           ),
@@ -877,18 +942,244 @@ class _CheckoutPanel extends StatelessWidget {
   }
 }
 
+class _CartOffersSection extends StatelessWidget {
+  const _CartOffersSection({required this.state});
+
+  final CartState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final offers = state.availableOffers.isNotEmpty
+        ? state.availableOffers
+        : state.appliedOffers;
+
+    if (offers.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.hairline),
+        boxShadow: context.youv.shadowSoft,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.tint,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.local_offer_outlined,
+                  size: 18,
+                  color: AppColors.primaryDeep,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Offers on your cart',
+                      style: YouvText.subtitle(context)?.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (state.discountTotal > 0)
+                      Text(
+                        'You’re saving ₹ ${state.discountTotal.toStringAsFixed(0)}',
+                        style: YouvText.meta(context)?.copyWith(
+                          color: AppColors.success,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ...offers.map(
+            (offer) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _OfferInfoTile(offer: offer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OfferInfoTile extends StatelessWidget {
+  const _OfferInfoTile({required this.offer});
+
+  final CartOfferModel offer;
+
+  @override
+  Widget build(BuildContext context) {
+    final applied = offer.isApplied;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: applied
+            ? AppColors.success.withValues(alpha: 0.08)
+            : AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: applied
+              ? AppColors.success.withValues(alpha: 0.28)
+              : AppColors.hairline,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            applied ? Icons.check_circle_rounded : Icons.sell_outlined,
+            size: 18,
+            color: applied ? AppColors.success : AppColors.primaryDeep,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  offer.title,
+                  style: YouvText.meta(context)?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                ),
+                if (offer.discountLabel.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    offer.discountLabel,
+                    style: YouvText.meta(context)?.copyWith(
+                      fontSize: 12,
+                      color: AppColors.subText,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+                if (offer.estimatedDiscount > 0 &&
+                    !offer.discountLabel.contains('Save')) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Est. save ₹ ${offer.estimatedDiscount.toStringAsFixed(0)}',
+                    style: YouvText.meta(context)?.copyWith(
+                      fontSize: 12,
+                      color: AppColors.success,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: applied
+                  ? AppColors.success.withValues(alpha: 0.14)
+                  : AppColors.tint,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              applied ? 'Applied' : 'Available',
+              style: YouvText.meta(context)?.copyWith(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: applied ? AppColors.success : AppColors.primaryDeep,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OfferPill extends StatelessWidget {
+  const _OfferPill({
+    required this.title,
+    required this.subtitle,
+    required this.applied,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool applied;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: applied
+            ? AppColors.success.withValues(alpha: 0.10)
+            : AppColors.tint,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: applied
+              ? AppColors.success.withValues(alpha: 0.25)
+              : AppColors.hairline,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.local_offer_rounded,
+            size: 13,
+            color: applied ? AppColors.success : AppColors.primaryDeep,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              subtitle.isEmpty ? title : '$title · $subtitle',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: YouvText.meta(context)?.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: applied ? AppColors.success : AppColors.primaryDeep,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SummaryRow extends StatelessWidget {
   const _SummaryRow({
     required this.label,
     required this.value,
     this.highlight = false,
     this.valueWidget,
+    this.valueColor,
+    this.isDiscount = false,
   });
 
   final String label;
   final double value;
   final bool highlight;
   final Widget? valueWidget;
+  final Color? valueColor;
+  final bool isDiscount;
 
   @override
   Widget build(BuildContext context) {
@@ -907,9 +1198,9 @@ class _SummaryRow extends StatelessWidget {
           const Spacer(),
           valueWidget ??
               Text(
-                '₹ ${value.toStringAsFixed(2)}',
+                '${isDiscount ? '− ' : ''}₹ ${value.toStringAsFixed(2)}',
                 style: YouvText.meta(context)?.copyWith(
-                  color: AppColors.text,
+                  color: valueColor ?? AppColors.text,
                   fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
                   fontSize: highlight ? 16 : 13,
                 ),

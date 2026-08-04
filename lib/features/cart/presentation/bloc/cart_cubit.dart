@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../shop/data/models/product_model.dart';
+import '../../data/models/cart_offer_model.dart';
 
 class CartCubit extends Cubit<CartState> {
   static const _cartKey = 'guest_cart';
@@ -17,8 +18,6 @@ class CartCubit extends Cubit<CartState> {
   final ApiClient apiClient;
 
   // ─── Local Persistence ────────────────────────────────────────────────────
-  // These methods are ONLY used for guest (unauthenticated) users.
-  // Logged-in users use the backend as the single source of truth.
 
   Future<void> _saveLocalCart() async {
     final prefs = await SharedPreferences.getInstance();
@@ -37,13 +36,16 @@ class CartCubit extends Cubit<CartState> {
     await prefs.remove(_cartKey);
   }
 
-  /// Restores a persisted guest cart from SharedPreferences.
-  /// Called on app startup and whenever a guest user re-opens the app.
   Future<void> loadLocalCart() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_cartKey);
     if (raw == null) {
-      emit(state.copyWith(items: const [], loading: false, clearError: true));
+      emit(state.copyWith(
+        items: const [],
+        loading: false,
+        clearError: true,
+        clearOffers: true,
+      ));
       return;
     }
 
@@ -64,7 +66,12 @@ class CartCubit extends Cubit<CartState> {
       );
     }).toList();
 
-    emit(state.copyWith(items: items, loading: false, clearError: true));
+    emit(state.copyWith(
+      items: items,
+      loading: false,
+      clearError: true,
+      clearOffers: true,
+    ));
   }
 
   Map<String, dynamic> _addBody(ProductModel product, int quantity) {
@@ -91,7 +98,6 @@ class CartCubit extends Cubit<CartState> {
       };
     }
 
-    // Prefer nested variation details when present.
     final variation = map['variation'];
     if (variation is Map) {
       final v = Map<String, dynamic>.from(variation);
@@ -105,7 +111,6 @@ class CartCubit extends Cubit<CartState> {
       }
     }
 
-    // Line-level fields take precedence over nested product.
     if (map['product_id'] != null) {
       productJson['id'] ??= map['product_id'];
       productJson['product_id'] ??= map['product_id'];
@@ -122,7 +127,59 @@ class CartCubit extends Cubit<CartState> {
 
     final quantity = _parseQty(map['quantity']);
     final cartId = _parseCartId(map['id'] ?? map['cart_id']);
-    return CartItem(product: product, quantity: quantity, cartId: cartId);
+    final lineTotal = _parseDouble(map['line_total']);
+    final unitPrice = _parseDouble(map['price']);
+
+    CartOfferModel? appliedOffer;
+    final rawApplied = map['applied_offer'];
+    if (rawApplied is Map) {
+      appliedOffer =
+          CartOfferModel.fromJson(Map<String, dynamic>.from(rawApplied));
+    }
+
+    final applicable = <CartOfferModel>[];
+    final rawApplicable = map['applicable_offers'];
+    if (rawApplicable is List) {
+      for (final entry in rawApplicable) {
+        if (entry is! Map) continue;
+        applicable.add(
+          CartOfferModel.fromJson(Map<String, dynamic>.from(entry)),
+        );
+      }
+    }
+
+    return CartItem(
+      product: product,
+      quantity: quantity,
+      cartId: cartId,
+      lineTotal: lineTotal > 0 ? lineTotal : null,
+      unitPrice: unitPrice > 0 ? unitPrice : null,
+      appliedOffer: appliedOffer,
+      applicableOffers: List.unmodifiable(applicable),
+    );
+  }
+
+  List<CartOfferModel> _parseOffers(dynamic raw, {bool forceApplied = false}) {
+    if (raw is! List) return const [];
+    final offers = <CartOfferModel>[];
+    for (final entry in raw) {
+      if (entry is! Map) continue;
+      final offer =
+          CartOfferModel.fromJson(Map<String, dynamic>.from(entry));
+      offers.add(
+        forceApplied && !offer.isApplied
+            ? CartOfferModel(
+                id: offer.id,
+                title: offer.title,
+                discountType: offer.discountType,
+                discountValue: offer.discountValue,
+                estimatedDiscount: offer.estimatedDiscount,
+                isApplied: true,
+              )
+            : offer,
+      );
+    }
+    return List.unmodifiable(offers);
   }
 
   int? _parseCartId(dynamic value) {
@@ -142,13 +199,15 @@ class CartCubit extends Cubit<CartState> {
     return 1;
   }
 
+  double _parseDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value) ?? 0;
+    return 0;
+  }
+
   // ─── Cart Mutations ───────────────────────────────────────────────────────
-  // Each method:
-  //   1. Emits an optimistic state update immediately (responsive UI)
-  //   2. Routes persistence to SharedPreferences (guest) OR backend API (auth)
 
   Future<void> addProduct(ProductModel product) async {
-    // Optimistic update
     final items = List<CartItem>.from(state.items);
     final index = items.indexWhere(
       (i) =>
@@ -168,7 +227,6 @@ class CartCubit extends Cubit<CartState> {
       return;
     }
 
-    // POST /api/app/cart/add — Bearer token via ApiClient
     final body = _addBody(product, 1);
     debugPrint('[CartAPI] POST ${ApiConstants.baseUrl}${ApiConstants.cartAdd}');
     debugPrint('[CartAPI] payload: $body');
@@ -185,7 +243,6 @@ class CartCubit extends Cubit<CartState> {
         );
         return;
       }
-      // Refresh so cart_id is available for remove.
       await fetchCart(silent: true);
     } catch (e) {
       debugPrint('[CartAPI] add error: $e');
@@ -230,7 +287,6 @@ class CartCubit extends Cubit<CartState> {
     }
   }
 
-  /// POST /api/app/cart/remove with `{ "cart_id": ... }`, then refresh cart.
   Future<void> removeCartItem(CartItem item) async {
     emit(state.copyWith(
       items: state.items
@@ -284,8 +340,6 @@ class CartCubit extends Cubit<CartState> {
 
   // ─── Fetch ────────────────────────────────────────────────────────────────
 
-  /// Guest → restores from SharedPreferences.
-  /// Authenticated → GET /api/app/cart with Bearer token.
   Future<void> fetchCart({bool silent = false}) async {
     if (!silent) {
       emit(state.copyWith(loading: true, clearError: true));
@@ -311,10 +365,25 @@ class CartCubit extends Cubit<CartState> {
         return;
       }
 
-      final rawItems = json['data'];
-      if (rawItems is! List) {
-        emit(state.copyWith(items: const [], loading: false, clearError: true));
-        return;
+      final data = json['data'];
+      List rawItems = const [];
+      double? apiSubtotal;
+      double? apiDiscount;
+      double? apiPayable;
+      var appliedOffers = const <CartOfferModel>[];
+      var availableOffers = const <CartOfferModel>[];
+
+      if (data is Map) {
+        final map = Map<String, dynamic>.from(data);
+        final itemsRaw = map['items'] ?? map['cart_items'] ?? map['data'];
+        if (itemsRaw is List) rawItems = itemsRaw;
+        apiSubtotal = _parseDouble(map['subtotal']);
+        apiDiscount = _parseDouble(map['discount_total']);
+        apiPayable = _parseDouble(map['payable_total']);
+        appliedOffers = _parseOffers(map['applied_offers'], forceApplied: true);
+        availableOffers = _parseOffers(map['available_offers']);
+      } else if (data is List) {
+        rawItems = data;
       }
 
       final items = <CartItem>[];
@@ -324,8 +393,25 @@ class CartCubit extends Cubit<CartState> {
         if (item != null) items.add(item);
       }
 
-      debugPrint('[CartAPI] loaded ${items.length} cart item(s)');
-      emit(state.copyWith(items: items, loading: false, clearError: true));
+      debugPrint(
+        '[CartAPI] loaded ${items.length} item(s), '
+        'discount=$apiDiscount, payable=$apiPayable, '
+        'offers=${availableOffers.length}',
+      );
+
+      emit(state.copyWith(
+        items: items,
+        loading: false,
+        clearError: true,
+        replacePricing: true,
+        apiSubtotal:
+            apiSubtotal != null && apiSubtotal > 0 ? apiSubtotal : null,
+        discountTotal: apiDiscount ?? 0,
+        payableTotal:
+            apiPayable != null && apiPayable > 0 ? apiPayable : null,
+        appliedOffers: appliedOffers,
+        availableOffers: availableOffers,
+      ));
     } catch (e) {
       debugPrint('[CartAPI] view error: $e');
       emit(state.copyWith(loading: false, error: e.toString()));
@@ -335,7 +421,7 @@ class CartCubit extends Cubit<CartState> {
   // ─── Clear ────────────────────────────────────────────────────────────────
 
   Future<void> clear() async {
-    emit(state.copyWith(items: const []));
+    emit(state.copyWith(items: const [], clearOffers: true));
 
     final token = await apiClient.getToken();
     if (token == null || token.isEmpty) {
@@ -354,10 +440,6 @@ class CartCubit extends Cubit<CartState> {
     }
   }
 
-  // ─── Guest → Auth Migration ───────────────────────────────────────────────
-
-  /// Migrates locally stored guest cart items into the authenticated user's
-  /// backend cart via POST /api/app/cart/add (with price).
   Future<void> syncGuestCartToBackend() async {
     final snapshot = List<CartItem>.from(state.items);
     if (snapshot.isEmpty) {
@@ -392,34 +474,94 @@ class CartState extends Equatable {
     required this.items,
     this.loading = false,
     this.error,
+    this.apiSubtotal,
+    this.discountTotal = 0,
+    this.payableTotal,
+    this.appliedOffers = const [],
+    this.availableOffers = const [],
   });
 
   final List<CartItem> items;
   final bool loading;
   final String? error;
+  final double? apiSubtotal;
+  final double discountTotal;
+  final double? payableTotal;
+  final List<CartOfferModel> appliedOffers;
+  final List<CartOfferModel> availableOffers;
 
   int get totalItems => items.fold(0, (sum, item) => sum + item.quantity);
-  double get subTotal =>
-      items.fold(0, (sum, item) => sum + (item.product.price * item.quantity));
-  double get tax => subTotal * 0.18;
+
+  double get subTotal {
+    if (apiSubtotal != null && apiSubtotal! > 0) return apiSubtotal!;
+    return items.fold(0.0, (sum, item) => sum + item.displayLineTotal);
+  }
+
+  double get tax {
+    // Prefer API payable when present — no synthetic GST overlay.
+    if (payableTotal != null && payableTotal! > 0) return 0;
+    return subTotal * 0.18;
+  }
+
   double get delivery => 0;
-  double get orderTotal => subTotal + tax + delivery;
+
+  double get orderTotal {
+    if (payableTotal != null && payableTotal! > 0) return payableTotal!;
+    final computed = subTotal - discountTotal + tax + delivery;
+    return computed < 0 ? 0 : computed;
+  }
+
+  bool get hasOffers =>
+      appliedOffers.isNotEmpty || availableOffers.isNotEmpty;
 
   CartState copyWith({
     List<CartItem>? items,
     bool? loading,
     String? error,
     bool clearError = false,
+    double? apiSubtotal,
+    double? discountTotal,
+    double? payableTotal,
+    List<CartOfferModel>? appliedOffers,
+    List<CartOfferModel>? availableOffers,
+    bool clearOffers = false,
+    bool replacePricing = false,
   }) {
     return CartState(
       items: items ?? this.items,
       loading: loading ?? this.loading,
       error: clearError ? null : (error ?? this.error),
+      apiSubtotal: clearOffers
+          ? null
+          : (replacePricing ? apiSubtotal : (apiSubtotal ?? this.apiSubtotal)),
+      discountTotal: clearOffers
+          ? 0
+          : (replacePricing
+              ? (discountTotal ?? 0)
+              : (discountTotal ?? this.discountTotal)),
+      payableTotal: clearOffers
+          ? null
+          : (replacePricing ? payableTotal : (payableTotal ?? this.payableTotal)),
+      appliedOffers: clearOffers
+          ? const []
+          : (appliedOffers ?? this.appliedOffers),
+      availableOffers: clearOffers
+          ? const []
+          : (availableOffers ?? this.availableOffers),
     );
   }
 
   @override
-  List<Object?> get props => [items, loading, error];
+  List<Object?> get props => [
+        items,
+        loading,
+        error,
+        apiSubtotal,
+        discountTotal,
+        payableTotal,
+        appliedOffers,
+        availableOffers,
+      ];
 }
 
 // ─── Model ────────────────────────────────────────────────────────────────────
@@ -429,27 +571,59 @@ class CartItem extends Equatable {
     required this.product,
     required this.quantity,
     this.cartId,
+    this.lineTotal,
+    this.unitPrice,
+    this.appliedOffer,
+    this.applicableOffers = const [],
   });
 
   final ProductModel product;
   final int quantity;
-
-  /// Backend cart row id — required for POST /api/app/cart/remove.
   final int? cartId;
+  final double? lineTotal;
+  final double? unitPrice;
+  final CartOfferModel? appliedOffer;
+  final List<CartOfferModel> applicableOffers;
+
+  double get displayUnitPrice =>
+      (unitPrice != null && unitPrice! > 0) ? unitPrice! : product.price;
+
+  double get displayLineTotal {
+    if (lineTotal != null && lineTotal! > 0) return lineTotal!;
+    return displayUnitPrice * quantity;
+  }
 
   CartItem copyWith({
     ProductModel? product,
     int? quantity,
     int? cartId,
     bool clearCartId = false,
+    double? lineTotal,
+    double? unitPrice,
+    CartOfferModel? appliedOffer,
+    List<CartOfferModel>? applicableOffers,
+    bool clearAppliedOffer = false,
   }) {
     return CartItem(
       product: product ?? this.product,
       quantity: quantity ?? this.quantity,
       cartId: clearCartId ? null : (cartId ?? this.cartId),
+      lineTotal: lineTotal ?? this.lineTotal,
+      unitPrice: unitPrice ?? this.unitPrice,
+      appliedOffer:
+          clearAppliedOffer ? null : (appliedOffer ?? this.appliedOffer),
+      applicableOffers: applicableOffers ?? this.applicableOffers,
     );
   }
 
   @override
-  List<Object?> get props => [product, quantity, cartId];
+  List<Object?> get props => [
+        product,
+        quantity,
+        cartId,
+        lineTotal,
+        unitPrice,
+        appliedOffer,
+        applicableOffers,
+      ];
 }

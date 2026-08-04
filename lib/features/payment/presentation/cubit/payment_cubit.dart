@@ -79,7 +79,7 @@ class PaymentCubit extends Cubit<PaymentState> {
         );
       }
 
-      await _completeCheckout(
+      final placedOrderId = await _completeCheckout(
         address: address,
         request: request,
         paymentResult: paymentResult,
@@ -89,10 +89,14 @@ class PaymentCubit extends Cubit<PaymentState> {
         state.copyWith(
           phase: PaymentPhase.success,
           lastSuccess: paymentResult,
+          placedOrderId: placedOrderId,
           error: null,
         ),
       );
-      debugPrint('[PaymentCubit] checkout completed successfully');
+      debugPrint(
+        '[PaymentCubit] checkout completed successfully '
+        'orderId=$placedOrderId',
+      );
     } on PaymentCancelledException catch (e) {
       debugPrint('[PaymentCubit] payment cancelled: $e');
       emit(
@@ -129,7 +133,8 @@ class PaymentCubit extends Cubit<PaymentState> {
     }
   }
 
-  Future<void> _completeCheckout({
+  /// Completes checkout and returns the created app order id when available.
+  Future<int?> _completeCheckout({
     required AddressModel address,
     required PaymentCheckoutRequest request,
     PaymentSuccessResult? paymentResult,
@@ -166,6 +171,37 @@ class PaymentCubit extends Cubit<PaymentState> {
     if (json['success'] == false) {
       throw Exception((json['msg'] as String?) ?? 'Checkout failed');
     }
+
+    final orderId = _extractOrderId(json);
+    debugPrint('[PaymentCubit] checkout response orderId=$orderId body=$json');
+    return orderId;
+  }
+
+  static int? _extractOrderId(Map<String, dynamic> json) {
+    int? parse(dynamic value) {
+      if (value is int) return value > 0 ? value : null;
+      if (value is num) return value.toInt() > 0 ? value.toInt() : null;
+      if (value is String) {
+        final n = int.tryParse(value);
+        return (n != null && n > 0) ? n : null;
+      }
+      return null;
+    }
+
+    final direct = parse(json['order_id']) ??
+        parse(json['id']) ??
+        parse(json['transaction_id']);
+    if (direct != null) return direct;
+
+    final data = json['data'];
+    if (data is Map) {
+      final map = Map<String, dynamic>.from(data);
+      return parse(map['order_id']) ??
+          parse(map['id']) ??
+          parse(map['transaction_id']) ??
+          parse(map['sale_id']);
+    }
+    return null;
   }
 }
 
@@ -173,12 +209,14 @@ class PaymentState extends Equatable {
   const PaymentState({
     this.phase = PaymentPhase.idle,
     this.lastSuccess,
+    this.placedOrderId,
     this.failure,
     this.error,
   });
 
   final PaymentPhase phase;
   final PaymentSuccessResult? lastSuccess;
+  final int? placedOrderId;
   final PaymentFailureResult? failure;
   final String? error;
 
@@ -189,17 +227,22 @@ class PaymentState extends Equatable {
   PaymentState copyWith({
     PaymentPhase? phase,
     PaymentSuccessResult? lastSuccess,
+    int? placedOrderId,
     PaymentFailureResult? failure,
     String? error,
+    bool clearPlacedOrderId = false,
   }) {
     return PaymentState(
       phase: phase ?? this.phase,
       lastSuccess: lastSuccess ?? this.lastSuccess,
+      placedOrderId:
+          clearPlacedOrderId ? null : (placedOrderId ?? this.placedOrderId),
       failure: failure,
       error: error,
     );
   }
 
   @override
-  List<Object?> get props => [phase, lastSuccess, failure, error];
+  List<Object?> get props =>
+      [phase, lastSuccess, placedOrderId, failure, error];
 }

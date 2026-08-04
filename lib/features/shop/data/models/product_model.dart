@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/utils/network_image_url.dart';
+
 class ProductModel extends Equatable {
   const ProductModel({
     required this.id,
@@ -14,6 +16,7 @@ class ProductModel extends Equatable {
     this.unit = '',
     this.descriptionHtml = '',
     this.images = const [],
+    this.tags = const [],
   });
 
   /// Parses product/service JSON from the Aesthetic ERP API.
@@ -70,6 +73,7 @@ class ProductModel extends Equatable {
     }
 
     final images = _parseImages(json, fallback: image);
+    final tags = _parseTags(json);
 
     return ProductModel(
       id:
@@ -82,6 +86,7 @@ class ProductModel extends Equatable {
       category: category,
       image: image,
       images: images,
+      tags: tags,
       price: price,
       variationId: variationId,
       brand: () {
@@ -149,6 +154,39 @@ class ProductModel extends Equatable {
     return List.unmodifiable(collected);
   }
 
+  static List<String> _parseTags(Map<String, dynamic> json) {
+    final collected = <String>[];
+
+    void addTag(dynamic value) {
+      if (value == null) return;
+      if (value is String) {
+        for (final part in value.split(RegExp(r'[,|/]'))) {
+          final tag = part.trim();
+          if (tag.isNotEmpty && !collected.contains(tag)) {
+            collected.add(tag);
+          }
+        }
+        return;
+      }
+      if (value is List) {
+        for (final item in value) {
+          addTag(item);
+        }
+        return;
+      }
+      if (value is Map) {
+        addTag(value['name'] ?? value['title'] ?? value['label'] ?? value['tag']);
+      }
+    }
+
+    addTag(json['tags']);
+    addTag(json['tag']);
+    addTag(json['product_tags']);
+    addTag(json['labels']);
+
+    return List.unmodifiable(collected);
+  }
+
   static String _stripHtml(String input) {
     if (input.isEmpty) return '';
     return input
@@ -171,14 +209,7 @@ class ProductModel extends Equatable {
   }
 
   static String _normalizeImageUrl(String url) {
-    final u = url.trim();
-    if (u.isEmpty) return '';
-    final lower = u.toLowerCase();
-    if (lower.endsWith('/img/default.png') ||
-        lower.contains('img/default.png')) {
-      return '';
-    }
-    return u;
+    return normalizeNetworkImageUrl(url);
   }
 
   final int id;
@@ -188,6 +219,7 @@ class ProductModel extends Equatable {
   final String category;
   final String image;
   final List<String> images;
+  final List<String> tags;
   final double price;
   final int? variationId;
   final String brand;
@@ -232,6 +264,7 @@ class ProductModel extends Equatable {
         'category': category,
         'image': image,
         'images': images,
+        'tags': tags,
         'price': price,
         'variation_id': variationId,
         'brand': brand,
@@ -248,6 +281,7 @@ class ProductModel extends Equatable {
         category,
         image,
         images,
+        tags,
         price,
         variationId,
         brand,

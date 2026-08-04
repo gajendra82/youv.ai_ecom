@@ -1,3 +1,5 @@
+import '../../../../core/utils/network_image_url.dart';
+
 class OrderItemModel {
   const OrderItemModel({
     required this.productId,
@@ -27,9 +29,9 @@ class OrderItemModel {
           'Product',
       category: (json['category'] as String?)?.trim() ?? '',
       subCategory: (json['sub_category'] as String?)?.trim() ?? '',
-      imageUrl: (json['image_url'] as String?)?.trim() ??
-          (json['image'] as String?)?.trim() ??
-          '',
+      imageUrl: normalizeNetworkImageUrl(
+        (json['image_url'] as String?) ?? (json['image'] as String?),
+      ),
       quantity: _parseInt(json['quantity'] ?? json['qty']).clamp(1, 999999),
       unitPriceIncTax: _parseDouble(
         json['unit_price_inc_tax'] ?? json['unit_price'] ?? json['price'],
@@ -177,11 +179,17 @@ class OrderModel {
     required this.itemCount,
     required this.items,
     required this.orderDate,
+    this.statusLabelText = '',
+    this.paymentStatusLabelText = '',
+    this.fulfillmentStatus = '',
+    this.fulfillmentStatusLabel = '',
+    this.isComplete,
     this.payment,
     this.shippingAddress,
     this.shippingAddressText = '',
     this.shippingDetails = '',
     this.shippingStatus = '',
+    this.shippingStatusLabelText = '',
     this.shippingCharges = 0,
   });
 
@@ -195,11 +203,17 @@ class OrderModel {
   final int itemCount;
   final List<OrderItemModel> items;
   final String orderDate;
+  final String statusLabelText;
+  final String paymentStatusLabelText;
+  final String fulfillmentStatus;
+  final String fulfillmentStatusLabel;
+  final bool? isComplete;
   final OrderPaymentModel? payment;
   final OrderShippingAddress? shippingAddress;
   final String shippingAddressText;
   final String shippingDetails;
   final String shippingStatus;
+  final String shippingStatusLabelText;
   final double shippingCharges;
 
   String get displayTitle =>
@@ -223,28 +237,46 @@ class OrderModel {
   }
 
   String get shippingStatusLabel {
+    if (shippingStatusLabelText.trim().isNotEmpty) {
+      return shippingStatusLabelText.trim();
+    }
     final s = shippingStatus.trim();
     if (s.isEmpty) return 'Pending';
     return '${s[0].toUpperCase()}${s.substring(1)}';
   }
 
   bool get isCompleted {
+    if (isComplete != null) return isComplete!;
     final s = status.toLowerCase().trim();
-    final p = paymentStatus.toLowerCase().trim();
     final ship = shippingStatus.toLowerCase().trim();
+    final fulfill = fulfillmentStatus.toLowerCase().trim();
     return s == 'completed' ||
         s == 'delivered' ||
         s == 'final' ||
-        p == 'paid' ||
-        ship == 'delivered';
+        ship == 'delivered' ||
+        fulfill == 'completed' ||
+        fulfill == 'delivered';
   }
 
   String get statusLabel {
+    if (statusLabelText.trim().isNotEmpty) return statusLabelText.trim();
+    if (fulfillmentStatusLabel.trim().isNotEmpty) {
+      return fulfillmentStatusLabel.trim();
+    }
     if (status.trim().isNotEmpty) {
       final s = status.trim();
       return '${s[0].toUpperCase()}${s.substring(1)}';
     }
     return 'Placed';
+  }
+
+  String get paymentStatusLabel {
+    if (paymentStatusLabelText.trim().isNotEmpty) {
+      return paymentStatusLabelText.trim();
+    }
+    final p = paymentStatus.trim();
+    if (p.isEmpty) return '';
+    return '${p[0].toUpperCase()}${p.substring(1)}';
   }
 
   String get paymentModeLabel {
@@ -256,6 +288,8 @@ class OrderModel {
       if (shippingDetails.trim().isNotEmpty) return shippingDetails.trim();
       return 'Not available';
     }
+    final lower = method.toLowerCase();
+    if (lower == 'cod' || lower.contains('cash')) return 'Cash on Delivery';
     return method.toUpperCase();
   }
 
@@ -292,7 +326,9 @@ class OrderModel {
         done: true,
       ),
       OrderStatusStep(
-        label: paid ? 'Payment received' : 'Payment pending',
+        label: paid ? 'Payment received' : (paymentStatusLabel.isNotEmpty
+            ? paymentStatusLabel
+            : 'Payment pending'),
         subtitle: paymentModeLabel,
         done: paid || paymentMethod.isNotEmpty || shippingDetails.isNotEmpty,
       ),
@@ -352,13 +388,30 @@ class OrderModel {
         (nestedShipping?['details'] as String?)?.trim() ??
         '';
 
-    final shippingStatus = json['shipping_status']?.toString().trim() ??
+    final shippingStatusRaw = json['shipping_status']?.toString().trim() ??
         nestedShipping?['status']?.toString().trim() ??
         '';
+    final shippingStatus =
+        shippingStatusRaw == 'null' ? '' : shippingStatusRaw;
+
+    final shippingStatusLabelRaw =
+        json['shipping_status_label']?.toString().trim() ?? '';
+    final shippingStatusLabelText =
+        shippingStatusLabelRaw == 'null' ? '' : shippingStatusLabelRaw;
 
     final shippingCharges = OrderItemModel._parseDouble(
       json['shipping_charges'] ?? nestedShipping?['charges'],
     );
+
+    bool? isComplete;
+    final rawComplete = json['is_complete'];
+    if (rawComplete is bool) {
+      isComplete = rawComplete;
+    } else if (rawComplete != null) {
+      final v = rawComplete.toString().toLowerCase();
+      if (v == '1' || v == 'true') isComplete = true;
+      if (v == '0' || v == 'false') isComplete = false;
+    }
 
     final itemCount = OrderItemModel._parseInt(json['item_count']);
     return OrderModel(
@@ -366,10 +419,17 @@ class OrderModel {
       transactionId: OrderItemModel._parseInt(json['transaction_id']),
       invoiceNo: json['invoice_no']?.toString() ?? '',
       status: json['status']?.toString() ?? '',
+      statusLabelText: json['status_label']?.toString().trim() ?? '',
       paymentStatus: json['payment_status']?.toString() ?? '',
+      paymentStatusLabelText:
+          json['payment_status_label']?.toString().trim() ?? '',
       paymentMethod: json['payment_method']?.toString() ??
           payment?.method ??
           '',
+      fulfillmentStatus: json['fulfillment_status']?.toString().trim() ?? '',
+      fulfillmentStatusLabel:
+          json['fulfillment_status_label']?.toString().trim() ?? '',
+      isComplete: isComplete,
       total: OrderItemModel._parseDouble(
         json['total'] ?? json['final_total'] ?? json['amount'],
       ),
@@ -385,7 +445,8 @@ class OrderModel {
       shippingAddress: shippingAddress,
       shippingAddressText: shippingAddressText,
       shippingDetails: shippingDetails,
-      shippingStatus: shippingStatus == 'null' ? '' : shippingStatus,
+      shippingStatus: shippingStatus,
+      shippingStatusLabelText: shippingStatusLabelText,
       shippingCharges: shippingCharges,
     );
   }
