@@ -6,6 +6,7 @@ import '../../../../core/ui/youv_ui.dart';
 import '../../../address/presentation/pages/saved_addresses_page.dart';
 import '../../../loyalty/presentation/cubit/loyalty_cubit.dart';
 import '../../../loyalty/presentation/loyalty_refresh.dart';
+import '../../../notifications/presentation/pages/notifications_page.dart';
 import '../../../transactions/presentation/pages/transaction_history_page.dart';
 import '../../../wishlist/presentation/cubit/wishlist_cubit.dart';
 import '../../../wishlist/presentation/pages/wishlist_page.dart';
@@ -793,7 +794,13 @@ class _ProfileSettingsSection extends StatelessWidget {
         _MenuTile(
           icon: Icons.notifications_outlined,
           label: 'Notifications',
-          onTap: onOpenSettings,
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const NotificationsPage(),
+              ),
+            );
+          },
         ),
         _MenuTile(
           icon: Icons.help_outline_rounded,

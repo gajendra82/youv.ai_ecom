@@ -17,6 +17,7 @@ import '../../../auth/presentation/pages/profile_page.dart';
 import '../../../cart/presentation/bloc/cart_cubit.dart';
 import '../../../cart/presentation/pages/cart_page.dart';
 import '../../../dashboard/presentation/pages/dashboard_page.dart';
+import '../../../video_consultation/presentation/pages/video_consultation_page.dart';
 import '../bloc/product_bloc.dart';
 import 'shop_page.dart';
 
@@ -24,8 +25,9 @@ class HomeShellPage extends StatefulWidget {
   const HomeShellPage({super.key});
 
   static const int cartTabIndex = ShellNavigation.cartTabIndex;
-  static const int appointmentsTabIndex = 3;
-  static const int profileTabIndex = 4;
+  static const int videoTabIndex = ShellNavigation.videoTabIndex;
+  static const int appointmentsTabIndex = ShellNavigation.appointmentsTabIndex;
+  static const int profileTabIndex = ShellNavigation.profileTabIndex;
 
   /// Switch to the Cart tab (and pop nested routes first from callers).
   static void goToCart() => ShellNavigation.goToCart();
@@ -47,6 +49,8 @@ class _HomeShellPageState extends State<HomeShellPage>
       refreshReason: reason,
     );
   }
+
+  void goToVideo() => _onDestinationSelected(HomeShellPage.videoTabIndex);
 
   void _refreshAppointments({required String reason}) {
     if (!mounted) return;
@@ -77,7 +81,10 @@ class _HomeShellPageState extends State<HomeShellPage>
   void initState() {
     super.initState();
     ShellNavigation.switchTab = (index) => _onDestinationSelected(index);
-    _navAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 250))..forward();
+    _navAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 250),
+    )..forward();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<ProductBloc>().add(const ProductsRequested());
@@ -95,13 +102,11 @@ class _HomeShellPageState extends State<HomeShellPage>
   }
 
   Future<void> _onWillPop() async {
-    // Other tabs → return to dashboard first.
     if (_index != 0) {
       _onDestinationSelected(0);
       return;
     }
 
-    // Dashboard → confirm before exiting the app.
     final shouldExit = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -170,11 +175,15 @@ class _HomeShellPageState extends State<HomeShellPage>
                 onNavigateToShop: _goToShop,
                 onNavigateToAppointments: () =>
                     goToAppointments(reason: 'dashboard'),
+                onNavigateToVideo: goToVideo,
               ),
               const ShopPage(),
               CartPage(
                 onBrowseShop: _goToShop,
-                isActive: _index == 2,
+                isActive: _index == HomeShellPage.cartTabIndex,
+              ),
+              VideoConsultationPage(
+                isActive: _index == HomeShellPage.videoTabIndex,
               ),
               AppointmentsPage(
                 isActive: _index == HomeShellPage.appointmentsTabIndex,
@@ -199,8 +208,6 @@ class _HomeShellPageState extends State<HomeShellPage>
     );
   }
 }
-
-// ─── Premium Navigation Bar ───────────────────────────────────────────────────
 
 class _PremiumNavBar extends StatelessWidget {
   const _PremiumNavBar({
@@ -230,6 +237,11 @@ class _PremiumNavBar extends StatelessWidget {
       label: 'Cart',
     ),
     _NavItem(
+      icon: Icons.videocam_outlined,
+      activeIcon: Icons.videocam_rounded,
+      label: 'Video',
+    ),
+    _NavItem(
       icon: Icons.calendar_month_outlined,
       activeIcon: Icons.event_available_rounded,
       label: 'Appts',
@@ -246,10 +258,10 @@ class _PremiumNavBar extends StatelessWidget {
     final bottomPad = MediaQuery.of(context).padding.bottom;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(14, 0, 14, bottomPad > 0 ? 8 : 12),
+      padding: EdgeInsets.fromLTRB(10, 0, 10, bottomPad > 0 ? 8 : 12),
       child: Container(
         height: 68,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(28),
@@ -307,10 +319,10 @@ class _NavBarItem extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutCubic,
-        margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+        margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 1),
         decoration: BoxDecoration(
           color: active ? AppColors.tint : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -319,11 +331,11 @@ class _NavBarItem extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 AnimatedScale(
-                  scale: active ? 1.08 : 1.0,
+                  scale: active ? 1.06 : 1.0,
                   duration: const Duration(milliseconds: 220),
                   child: Icon(
                     active ? item.activeIcon : item.icon,
-                    size: active ? 22 : 21,
+                    size: active ? 20 : 19,
                     color: active ? AppColors.primaryDeep : AppColors.subText,
                   ),
                 ),
@@ -357,11 +369,11 @@ class _NavBarItem extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 200),
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 9,
                 height: 1.0,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                 color: active ? AppColors.primaryDeep : AppColors.subText,

@@ -70,6 +70,9 @@ class ApiConstants {
   // Upcoming appointments (app) → GET baseUrl/app/appointments/upcoming
   static const String upcomingAppointments = '/app/appointments/future';
 
+  // Video consultation token (optional backend) → GET baseUrl/app/video/agora-token
+  static const String agoraToken = '/app/video/agora-token';
+
   // Addresses  →  GET/POST baseUrl/app/address
   static const String addresses = '/app/address';
 
@@ -82,6 +85,8 @@ class ApiConstants {
   // Transactions  →  GET baseUrl/app/transactions
   static const String transactions = '/app/transactions';
 
+  // Notifications  →  GET baseUrl/app/notifications
+  static const String notifications = '/app/notifications';
 
   static const String loyaltyPoints = '/api/loyalty/points';
 }

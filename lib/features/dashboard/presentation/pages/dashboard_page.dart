@@ -23,6 +23,7 @@ import '../../data/services/banner_api.dart';
 import '../../data/services/offer_api.dart';
 import '../../data/services/upcoming_appointment_api.dart';
 import '../../skin_analysis_webview_page.dart';
+import '../../../notifications/presentation/pages/notifications_page.dart';
 import 'banner_details_page.dart';
 import 'book_appointment_page.dart';
 import 'offers_page.dart';
@@ -32,9 +33,12 @@ class DashboardPage extends StatefulWidget {
     super.key,
     this.onNavigateToShop,
     this.onNavigateToAppointments,
+    this.onNavigateToVideo,
   });
   final VoidCallback? onNavigateToShop;
   final VoidCallback? onNavigateToAppointments;
+  final VoidCallback? onNavigateToVideo;
+
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -48,7 +52,6 @@ class _DashboardPageState extends State<DashboardPage> {
   List<OfferModel> _dashboardOffers = const [];
   bool _offersLoading = true;
   List<UpcomingAppointmentModel> _upcomingAppointments = const [];
-  bool _appointmentsLoading = false;
 
   Future<void> _book(BuildContext context) async {
     final ok = await ensureAuthenticated(context);
@@ -104,18 +107,15 @@ class _DashboardPageState extends State<DashboardPage> {
       if (!mounted) return;
       setState(() {
         _upcomingAppointments = const [];
-        _appointmentsLoading = false;
       });
       return;
     }
 
-    if (mounted) setState(() => _appointmentsLoading = true);
     final api = UpcomingAppointmentApi(context.read<ApiClient>());
     final items = await api.getUpcoming();
     if (!mounted) return;
     setState(() {
       _upcomingAppointments = items;
-      _appointmentsLoading = false;
     });
   }
 
@@ -246,6 +246,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       onProducts: widget.onNavigateToShop,
                       onAppointments: widget.onNavigateToAppointments ??
                           () => _book(context),
+                      onVideo: widget.onNavigateToVideo,
                       onSkinAnalysis: () => _openSkinAnalysis(context),
                       onOffers: _scrollToOffers,
                     ),
@@ -342,41 +343,15 @@ class _TopBar extends StatelessWidget {
           children: [
             IconButton(
               onPressed: () {
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    const SnackBar(
-                      content: Text('No new notifications'),
-                      duration: Duration(seconds: 1),
-                    ),
-                  );
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const NotificationsPage(),
+                  ),
+                );
               },
               icon: const Icon(
                 Icons.notifications_none_rounded,
                 color: AppColors.primaryDeep,
-              ),
-            ),
-            Positioned(
-              right: 8,
-              top: 8,
-              child: Container(
-                width: 16,
-                height: 16,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.danger,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.5),
-                ),
-                child: const Text(
-                  '3',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    height: 1,
-                  ),
-                ),
               ),
             ),
           ],
@@ -443,12 +418,14 @@ class _QuickActions extends StatelessWidget {
   const _QuickActions({
     this.onProducts,
     this.onAppointments,
+    this.onVideo,
     this.onSkinAnalysis,
     this.onOffers,
   });
 
   final VoidCallback? onProducts;
   final VoidCallback? onAppointments;
+  final VoidCallback? onVideo;
   final VoidCallback? onSkinAnalysis;
   final VoidCallback? onOffers;
 
@@ -466,9 +443,9 @@ class _QuickActions extends StatelessWidget {
         onTap: onAppointments,
       ),
       _QuickItem(
-        label: 'Skin analysis',
-        icon: Icons.auto_awesome_outlined,
-        onTap: onSkinAnalysis,
+        label: 'Video',
+        icon: Icons.videocam_outlined,
+        onTap: onVideo,
       ),
       _QuickItem(
         label: 'Offers',
@@ -477,11 +454,65 @@ class _QuickActions extends StatelessWidget {
       ),
     ];
 
-    return Row(
+    return Column(
       children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(width: 10),
-          Expanded(child: items[i]),
+        Row(
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(child: items[i]),
+            ],
+          ],
+        ),
+        if (onSkinAnalysis != null) ...[
+          const SizedBox(height: 10),
+          Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              onTap: onSkinAnalysis,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.hairline),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: AppColors.tint,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.auto_awesome_outlined,
+                        color: AppColors.primaryDeep,
+                        size: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'AI Skin analysis',
+                        style: YouvText.meta(context)?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primaryDeep,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.subText,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ],
     );
